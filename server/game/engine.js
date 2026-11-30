@@ -17948,6 +17948,9 @@ function hasStarchild(state, player) {
 // side anchored bernal").
 function hasBeoColony(state, player) {
   if (hasStarchild(state, player)) return true;
+  // 4A7d: a BEO Colony is any Colony dome - a Colony at one of your Factories
+  // (owner 2026-11-30) - as well as an anchored non-Home Bernal.
+  if (Object.values(state.colonies || {}).some((c) => c && c.ownerId === player.profileId)) return true;
   return (player.bernals || []).some((bn) => bn && bn.anchored && !isHomeBernal(bn));
 }
 // M4 + M2 (4C7e): the different augmentation chits on your Colonists at a site,
@@ -17975,7 +17978,13 @@ function applyImplant(state, op, player) {
   if (!bn) return fail('no_bernal');
   if (!bn.anchored) return fail('bernal_not_anchored');
   if (!hasBeoColony(state, player)) return fail('needs_beo_colony');
-  const here = (bn.stack || []).filter((s) => isColonistSlot(s));
+  // 4C4: "Colocated Colonists" - every Colonist of yours at the Bernal's site,
+  // whatever stack it rides in, not only the ones in the Bernal's own stack.
+  const bnSite = bn.siteId == null ? null : String(bn.siteId);
+  const here = [];
+  for (const e of colonistLocations(player)) {
+    if ((e.siteId == null ? null : String(e.siteId)) === bnSite) here.push(e.slot);
+  }
   const ids = new Set(here.map((s) => s.id));
   if (!ids.size) return fail('no_colonist_here');
   const industrialist = here.some((s) => /industrialist/i.test((COLONISTS_BY_ID[s.id] || {}).specialty || ''));
