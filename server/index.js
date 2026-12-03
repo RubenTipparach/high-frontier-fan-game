@@ -1961,32 +1961,28 @@ function isGamePlayer(gameId, profileId) {
     .get(gameId, profileId);
 }
 
-// Spectator access: any signed-in profile can read a game whose
-// underlying lobby is open (join_policy = 'open') AND whose game is
-// 'active'. Mirrors the "public game" affordance the user asked for -
-// view-only hop-in for in-progress public games. Players keep access
-// for any join_policy, any game.status.
-//
-// ADMINS may additionally read ANY game by link, whatever its join policy or
-// status. Solo rooms are created invite-only (js/lobby.js#createSoloRoom), so
-// a player sharing a /room/<CODE> link to their solo game handed the recipient
-// a 403 - there was no way to look at a reported game at all. This is a READ
-// override only: every mutation route gates on isGamePlayer, not on this, so an
-// admin can look but can never take a turn in someone else's game.
-// (User 2026-07-30.)
+// Spectator access: THE LINK IS THE KEY (user 2026-12-03: "link should allow
+// spectating"). Any signed-in profile may READ any game of a room that was not
+// cancelled, whatever its join policy and whether it is running or over: a
+// player sharing /room/<CODE> (an invite-only table, or a solo room, which is
+// created invite-only) hands the recipient a seat in the stands, not a 403.
+// The room code is the secret; invite-only games still stay OFF the public
+// "Live games" list (that query filters on join_policy itself).
+// This is a READ rule only: every mutation route gates on isGamePlayer, not on
+// this, so a spectator can look but never take a turn. Planned routes stay
+// hidden from spectators (gameView, viewerId null).
 function canViewGame(gameId, profileId, req = null) {
   if (isGamePlayer(gameId, profileId)) return true;
   if (viewerIsAdmin(profileId, req)) return true;
   const row = db
     .prepare(
-      `SELECT l.join_policy AS joinPolicy, g.status AS gameStatus
+      `SELECT l.status AS lobbyStatus
        FROM games g
        JOIN lobbies l ON l.id = g.lobby_id
        WHERE g.id = ?`
     )
     .get(gameId);
-  if (!row) return false;
-  return row.joinPolicy === 'open' && row.gameStatus === 'active';
+  return !!row && row.lobbyStatus !== 'cancelled';
 }
 
 // Full game view: meta + roster + current state snapshot. State is sent
@@ -3861,8 +3857,8 @@ app.get('/games/:id/contract-places', requireProfile, (req, res) => {
 app.get('/games/:id/ops', requireProfile, (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) return res.status(400).json({ error: 'bad_id' });
-  // Spectators may read the mission log of any public (open, active) game -
-  // the same visibility rule as the game snapshot itself. HF4 is open
+  // Spectators with the room link may read the mission log - the same
+  // visibility rule as the game snapshot itself (canViewGame). HF4 is open
   // information; the one secret (planned routes) never enters this list.
   if (!canViewGame(id, req.profile.id, req)) return res.status(403).json({ error: 'not_a_player' });
   // One page = the 100 most recent ops. Three reads:
@@ -3931,7 +3927,7 @@ app.get('/games/:id/states/:seq', requireProfile, (req, res) => {
   const id = Number(req.params.id);
   const seq = Number(req.params.seq);
   if (!Number.isFinite(id) || !Number.isFinite(seq)) return res.status(400).json({ error: 'bad_id' });
-  // Spectators may scrub public games like they read the snapshot; the
+  // Spectators may scrub any game they can view (canViewGame); the
   // per-viewer route redaction below keeps the one secret (planned routes)
   // out of the history for spectators AND opponents alike.
   if (!canViewGame(id, req.profile.id, req)) return res.status(403).json({ error: 'not_a_player' });
@@ -4390,8 +4386,8 @@ function isValidChannel(channel, profile) {
   const g = /^game:(\d+)$/.exec(channel);
   if (g) {
     const gameId = Number(g[1]);
-    // Players always allowed; spectators allowed when the underlying
-    // lobby is open and the game is active (read-only live updates).
+    // Players always allowed; spectators with the room link too
+    // (read-only live updates, see canViewGame).
     return canViewGame(gameId, profile.id);
   }
   const me = /^me:(\d+)$/.exec(channel);
