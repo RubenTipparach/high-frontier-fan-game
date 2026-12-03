@@ -11827,7 +11827,7 @@ check('M4 + M2: Jar 1 and Hexagon on a Colonist work on that Colonist (0 Mass, p
   return 'the augmented Colonist weighs 0 and prospects as a Raygun; its neighbour is untouched';
 });
 
-check('IMPLANT needs a Dirtside-anchored Bernal (the BEO Colony) and the Colonist aboard an anchored Bernal', () => {
+check('IMPLANT needs a BEO Colony (a Dirtside Bernal or a Colony dome) and the Colonist colocated with an anchored Bernal', () => {
   const shape = conByCode('M4N242F').faces.primary.cybernetics[0];
   const imp = { bernal: 0, implants: [{ colonistId: 'col_biomechs', shape, side: 2 }] };
   let { st, P } = augGame({ dirtside: false });
@@ -11836,7 +11836,8 @@ check('IMPLANT needs a Dirtside-anchored Bernal (the BEO Colony) and the Colonis
   ({ st, P } = augGame({ dirtside: false }));
   st.colonies.ceres = { ownerId: P.profileId, type: 'other' };
   r = op(st, 'IMPLANT', P.profileId, imp);
-  assert(!r.ok && r.error === 'needs_beo_colony', `a colony dome is not a Dirtside Bernal: ${r.error}`);
+  // 4A7d: a BEO Colony is any Colony dome (owner 2026-11-30).
+  assert(r.ok, `a colony dome is a BEO Colony: ${r.error}`);
   ({ st, P } = augGame());
   P.bernals[0].anchored = false;
   r = op(st, 'IMPLANT', P.profileId, imp);
@@ -11844,7 +11845,13 @@ check('IMPLANT needs a Dirtside-anchored Bernal (the BEO Colony) and the Colonis
   ({ st, P } = augGame());
   r = op(st, 'IMPLANT', P.profileId, { bernal: 0, implants: [{ colonistId: 'col_house_of_saud', shape, side: 2 }] });
   assert(!r.ok && r.error === 'colonist_not_here', `colonist elsewhere: ${r.error}`);
-  return 'Home Bernal only / colony dome only / unanchored / absent colonist all refused';
+  // "Colocated Colonists" (4C4): one riding the rocket parked at the Bernal counts.
+  ({ st, P } = augGame({ colonists: [] }));
+  P.rocket.siteId = P.bernals[0].siteId;
+  P.rocket.stack.push({ id: 'col_biomechs', kind: 'colonist', face: 'primary' });
+  r = op(st, 'IMPLANT', P.profileId, imp);
+  assert(r.ok, `a colonist in the rocket at the Bernal: ${r.error}`);
+  return 'Home Bernal only / unanchored / absent colonist refused; a colony dome and a colocated rocket colonist accepted';
 });
 
 check('one chit per shape: juggle it off one Colonist onto another', () => {

@@ -139,7 +139,8 @@ setContractDebtSource((id) => {
     const f = contractFace(id, meta.side || 'blue');
     if (!f) return null;
     const debt = (f.advance | 0) * (meta.boosted ? 1 : 2);
-    return { paid: meta.paid | 0, debt, pay: payNow(s, q, id, f, debt - (meta.paid | 0)) };
+    const mine = me() && q.profileId === me().profileId;
+    return { paid: meta.paid | 0, debt, pay: payNow(s, q, id, f, debt - (meta.paid | 0)), mishap: mine ? mishapOption(id) : null };
   }
   return null;
 });
@@ -190,6 +191,16 @@ document.addEventListener('click', (e) => {
   b.disabled = true;
   document.querySelectorAll('.card-modal-overlay .modal-x').forEach((x) => { try { x.click(); } catch { /* ignore */ } });
   payContractFee(b.dataset.pay).finally(() => { b.disabled = false; });
+}, true);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('.m4-mishap-btn');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  b.disabled = true;
+  document.querySelectorAll('.card-modal-overlay .modal-x').forEach((x) => { try { x.click(); } catch { /* ignore */ } });
+  Promise.resolve(D.submitTurnOp({ kind: 'LOBBY', ideology: 'centrist' }))
+    .finally(() => { b.disabled = false; if (_panelOpen) renderPanel(); });
 }, true);
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('.m4-fulfill-btn');
@@ -760,7 +771,8 @@ function isobankPlacardHtml(s, p, myTurn, tankIso) {
   const btn = (act, label, ok, tip) => `<button type="button" data-act="${act}"${ok ? '' : ' disabled'}${tip ? ` data-tip="${esc(tip)}"` : ''}>${label}</button>`;
   const tick = (on) => `<span class="m4p-tick ${on ? 'on' : ''}">${on ? '✓' : ''}</span>`;
   // Exodus starship phases, as printed; each lights once reached.
-  const beo = (s.players || []).some((q) => (q.bernals || []).some((b) => b && b.anchored && !isHomeUnit(b)));
+  const beo = (s.players || []).some((q) => (q.bernals || []).some((b) => b && b.anchored && !isHomeUnit(b))
+    || Object.values(s.colonies || {}).some((c) => c && c.ownerId === q.profileId));
   const exodusDone = (s.players || []).some((q) => (q.fulfilledContracts || []).some((f) => f && (f.side === 'exodus' || (CONTRACTS_BY_ID[f.id] || {}).exodus)));
   const phases = [
     [beo, 'Anchored Bernal &amp; BEO Colony', 'May implant; may join spacer union.'],
@@ -909,8 +921,8 @@ function augmentationsHtml(s, p, myTurn) {
     const have = portfolio.has(sh);
     const on = a && (a.crewId ? crewName(a.crewId) : a.colonySite ? `${spaceName(a.colonySite)} Colony` : colName(a.colonistId));
     const st = a ? `<span class="m4c-aug-tag">Augmented</span> ${esc(on)} · side ${a.side}` : (have ? 'ready' : '');
-    // Without M2, any chit in your possession opens the Augment operation.
-    const click = !s.m2 && myTurn && have;
+    // Any chit in your possession opens the Augment operation.
+    const click = myTurn && have;
     const glyph = a ? augmentSideSvg(sh, a.side, { size: 34 }) : augmentGlyph(sh, { size: 26 });
     // Every other chit, held or not, opens a look at its two sides.
     const act = click ? 'augment' : 'chit-view';
@@ -925,24 +937,10 @@ function augmentationsHtml(s, p, myTurn) {
   const controls = (key, attrs) => (myTurn && opts ? `<div class="m4c-controls"><select data-shape-for="${key}">${opts}</select>
     <select data-side-for="${key}"><option value="2">side 2</option><option value="1">side 1</option></select>
     <button type="button" data-act="implant" ${attrs}>Implant</button></div>` : '');
-  // Without Module 2 a chit goes on a Crew at a BEO Colony (owner 2026-11-18):
-  // click a chit you hold to start the Augment operation.
-  if (!s.m2) return `<h4>Augmentations</h4><div class="m4c-augs">${chips}</div>${flipRow}`;
-  const bns = (p.bernals || []).map((bn, i) => ({ bn, i })).filter((x) => x.bn.anchored);
-  let station = '<p class="muted">No anchored Bernal.</p>';
-  if (bns.length) {
-    const { bn, i } = bns[0];
-    const cols = (bn.stack || []).filter((sl) => COLONISTS_BY_ID[sl.id]);
-    station = cols.length ? cols.map((sl) => {
-      const mine = SHAPES.filter((sh) => aug[sh] && aug[sh].colonistId === sl.id).map((sh) => augmentGlyph(sh, { size: 22 })).join('');
-      return `<div class="m4c-col"><b>${esc(colName(sl.id))}</b> <span class="muted">${esc((COLONISTS_BY_ID[sl.id] || {}).specialty || '')}</span> ${mine}
-        ${myTurn && opts ? `<div class="m4c-controls"><select data-shape-for="${sl.id}">${opts}</select>
-          <select data-side-for="${sl.id}"><option value="2">side 2</option><option value="1">side 1</option></select>
-          <button type="button" data-act="implant" data-col="${sl.id}" data-bernal="${i}">Implant</button></div>` : ''}</div>`;
-    }).join('') : '<p class="muted">No Colonists aboard.</p>';
-  }
+  // Click a chit you hold to start the Augment operation (without M2 on a Crew
+  // at a Colony, with M2 on a Colonist colocated with your anchored Bernal).
   return `<h4>Augmentations</h4>
-    <div class="m4c-augs">${chips}</div>${flipRow}${station}${childHtml(s, p, myTurn)}`;
+    <div class="m4c-augs">${chips}</div>${flipRow}${s.m2 ? childHtml(s, p, myTurn) : ''}`;
 }
 // Parenthood (4C5): the child chit sits on the Sunspot Cycle 9 years on. Once it
 // is passed, pick an earthborn Human from the queue to take the parent's place.
@@ -1318,6 +1316,23 @@ function crewSlotsOf(p) {
   for (const bn of (p.bernals || [])) if (bn) add(bn.stack, bn.siteId, 'Bernal');
   return out;
 }
+// M4 + M2 (4C4): my Colonists, each with the site it stands at, and the
+// anchored Bernal of mine at that site (the Implant happens at a Bernal).
+function colonistSlotsOf(p) {
+  const out = [];
+  const add = (arr, site, where) => {
+    for (const sl of (arr || [])) if (sl && COLONISTS_BY_ID[sl.id]) out.push({ slot: sl, site: site == null ? 'leo' : String(site), where });
+  };
+  if (p.rocket) add(p.rocket.stack, p.rocket.siteId, 'Rocket');
+  add(p.leo, null, 'LEO');
+  for (const o of Object.values(p.outposts || {})) if (o) add(o.cards, o.siteId, `Outpost ${o.letter}`);
+  if (p.freighter) add(p.freighter.stack, p.freighter.siteId, 'Freighter');
+  (p.bernals || []).forEach((bn, i) => { if (bn) add(bn.stack, bn.siteId, 'Bernal'); });
+  return out;
+}
+function anchoredBernalAt(p, site) {
+  return (p.bernals || []).findIndex((bn) => bn && bn.anchored && (bn.siteId == null ? 'leo' : String(bn.siteId)) === site);
+}
 function crewName(id) {
   const p = me();
   const e = p && crewSlotsOf(p).find((x) => String(x.slot.id) === String(id));
@@ -1326,12 +1341,21 @@ function crewName(id) {
   const face = card.faces && card.faces[e && e.slot.face === 'secondary' ? 'secondary' : 'primary'];
   return (face && face.name) || card.name || String(id);
 }
+// The first augmentation shape in my portfolio (the Augment operation's
+// opening chit), or null when I hold none.
+export function firstAugmentShape() {
+  const p = me();
+  if (!p) return null;
+  const pf = portfolioOf(p);
+  return SHAPES.find((sh) => pf.has(sh)) || null;
+}
 let _aug = null;   // { shape, plan: { [shape]: { crewId, side } | null } }
 export function openAugmentWizard(shape) {
   const p = me();
   if (!p) return;
   const plan = {};
-  for (const [sh, a] of Object.entries(p.augments || {})) plan[sh] = a ? { crewId: a.crewId || null, side: a.side, colonySite: a.colonySite || null } : null;
+  // With M2 a chit rides a Colonist: `crewId` holds the Colonist id in the plan.
+  for (const [sh, a] of Object.entries(p.augments || {})) plan[sh] = a ? { crewId: a.crewId || a.colonistId || null, side: a.side, colonySite: a.colonySite || null } : null;
   _aug = { shape, plan };
   renderAugmentWizard();
 }
@@ -1350,30 +1374,47 @@ function renderAugmentWizard() {
   const cur = p.augments || {};
   const { shape, plan } = _aug;
   const same = (a, b) => (!a && !b) || (a && b && a.crewId === b.crewId && a.side === b.side && (a.crewId || a.colonySite === b.colonySite));
-  const changes = SHAPES.filter((sh) => !same(cur[sh] ? { crewId: cur[sh].crewId || null, side: cur[sh].side, colonySite: cur[sh].colonySite || null } : null, plan[sh] || null));
+  const curOf = (sh) => (cur[sh] ? { crewId: cur[sh].crewId || cur[sh].colonistId || null, side: cur[sh].side, colonySite: cur[sh].colonySite || null } : null);
+  const changes = SHAPES.filter((sh) => !same(curOf(sh), plan[sh] || null));
+  const m2 = !!s.m2;
+  const holderName = (id) => (m2 ? ((COLONISTS_BY_ID[id] || {}).name || id) : crewName(id));
+  // With M2 the operation happens at ONE anchored Bernal: its colocated
+  // Colonists only. The site is the one a change already touches.
+  const cols = m2 ? colonistSlotsOf(p).filter((x) => anchoredBernalAt(p, x.site) >= 0) : [];
+  const siteOfHolder = (id) => { const e = cols.find((x) => String(x.slot.id) === String(id)); return e ? e.site : null; };
+  let opSite = null;
+  if (m2) {
+    for (const sh of changes) {
+      opSite = (plan[sh] && siteOfHolder(plan[sh].crewId)) || (curOf(sh) && siteOfHolder(curOf(sh).crewId)) || null;
+      if (opSite) break;
+    }
+  }
   const chits = SHAPES.filter((sh) => portfolio.has(sh)).map((sh) => {
     const pl = plan[sh];
-    const tag = pl ? (pl.crewId ? crewName(pl.crewId) : `${spaceName(pl.colonySite)} Colony`) : '';
+    const tag = pl ? (pl.crewId ? holderName(pl.crewId) : `${spaceName(pl.colonySite)} Colony`) : '';
+    // With M2 a chit on a Colonist away from this Bernal cannot be juggled here.
+    const away = m2 && opSite && pl && pl.crewId && siteOfHolder(pl.crewId) !== opSite && !changes.includes(sh);
+    if (away) return `<button type="button" class="m4c-aw-chit on" disabled data-tip="On ${esc(tag)}, not here">${augmentGlyph(sh, { size: 30 })}<span>${AUGMENTS[sh].name}</span><small>${esc(tag)}</small></button>`;
     return `<button type="button" class="m4c-aw-chit${sh === shape ? ' sel' : ''}${pl ? ' on' : ''}${changes.includes(sh) ? ' changed' : ''}" data-aw-shape="${sh}">
       ${augmentGlyph(sh, { size: 30 })}<span>${AUGMENTS[sh].name}</span>${pl ? `<small>${esc(tag)}</small>` : ''}</button>`;
   }).join('');
   // Targets: Crew at a Colony (not LEO); with Starchild (JAXA), any Crew.
   const anyCrew = hasPriv(p, 'STARCHILD');
   const atColony = (x) => x.site !== 'leo' && (s.colonies || {})[x.site];
-  const crews = crewSlotsOf(p).filter((x) => anyCrew || atColony(x));
+  const crews = m2 ? cols.filter((x) => !opSite || x.site === opSite) : crewSlotsOf(p).filter((x) => anyCrew || atColony(x));
   const pl = plan[shape] || null;
   const targets = crews.map((x) => `<button type="button" class="m4c-aw-target${pl && pl.crewId === x.slot.id ? ' sel' : ''}" data-aw-crew="${esc(x.slot.id)}">
-      <b>${esc(crewName(x.slot.id))}</b><small>${esc(x.where)} · ${x.site === 'leo' ? 'LEO' : esc(spaceName(x.site))}${atColony(x) ? ' Colony' : ''}</small></button>`).join('')
-    || `<p class="muted">${anyCrew ? 'No Crew.' : 'No Crew at a Colony.'}</p>`;
+      <b>${esc(holderName(x.slot.id))}</b><small>${esc(x.where)} · ${x.site === 'leo' ? 'LEO' : esc(spaceName(x.site))}${m2 ? ' Bernal' : atColony(x) ? ' Colony' : ''}</small></button>`).join('')
+    || `<p class="muted">${m2 ? 'No Colonist at your anchored Bernal.' : anyCrew ? 'No Crew.' : 'No Crew at a Colony.'}</p>`;
   const sides = [1, 2].map((n) => {
-    const blocked = shape === 'heart' && n === 1;   // Parenthood needs M2
+    const blocked = shape === 'heart' && n === 1 && !m2;   // Parenthood needs M2
     return `<button type="button" class="m4c-aw-side${pl && pl.side === n ? ' sel' : ''}" data-aw-side="${n}" ${!pl || blocked ? 'disabled' : ''}${blocked ? ' data-tip="Needs M2"' : ''}>
       ${augmentSideSvg(shape, n, { size: 44 })}<span><b>Side ${n}</b><small>${esc(sideText(shape, n))}</small></span></button>`;
   }).join('');
   ov.innerHTML = `<div class="m4c-modal m4c-aw" role="dialog" aria-label="Augment">
     <div class="m4c-head"><h3>Augment</h3><button type="button" class="m4c-close" aria-label="Close">✕</button></div>
     <div class="m4c-aw-chits">${chits}</div>
-    <div class="m4c-aw-step"><h4>${AUGMENTS[shape].name}: Crew</h4><div class="m4c-aw-targets">${targets}
+    <div class="m4c-aw-step"><h4>${AUGMENTS[shape].name}: ${m2 ? 'Colonist' : 'Crew'}</h4><div class="m4c-aw-targets">${targets}
       ${pl ? '<button type="button" class="m4c-aw-target off" data-aw-off="1"><b>Unaugment</b></button>' : ''}</div></div>
     <div class="m4c-aw-step"><h4>Side</h4><div class="m4c-aw-sides">${sides}</div></div>
     <div class="m4c-btns m4c-aw-go"><button type="button" data-aw-cancel>Cancel</button>
@@ -1393,9 +1434,14 @@ function renderAugmentWizard() {
   }));
   ov.querySelector('[data-aw-submit]').addEventListener('click', async () => {
     const remove = changes.filter((sh) => cur[sh]);
-    const implants = changes.filter((sh) => plan[sh] && plan[sh].crewId).map((sh) => ({ shape: sh, side: plan[sh].side, crewId: plan[sh].crewId }));
     closeAugmentWizard();
-    await D.submitTurnOp({ kind: 'IMPLANT', remove, implants });
+    if (m2) {
+      const implants = changes.filter((sh) => plan[sh] && plan[sh].crewId).map((sh) => ({ shape: sh, side: plan[sh].side, colonistId: plan[sh].crewId }));
+      await D.submitTurnOp({ kind: 'IMPLANT', bernal: Math.max(0, anchoredBernalAt(p, opSite)), remove, implants });
+    } else {
+      const implants = changes.filter((sh) => plan[sh] && plan[sh].crewId).map((sh) => ({ shape: sh, side: plan[sh].side, crewId: plan[sh].crewId }));
+      await D.submitTurnOp({ kind: 'IMPLANT', remove, implants });
+    }
     if (_panelOpen) renderPanel();
   });
 }

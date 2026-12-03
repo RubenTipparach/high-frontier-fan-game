@@ -128,7 +128,7 @@ import { futureGoalForCard, checkFutureGoal, CENTAUR_SITE_IDS, GREEK_CAMP_IDS, T
 // M2 Colonist powers (FINAO halved etc.) - the same flags the engine reads.
 import { colonistPower } from '../../data/colonist-abilities.js';
 import { openBernalStackModal, openBernalFuelTank } from './bernal-modal.js';
-import { initContractsUi, closeContractsPanel, contractSpaceName, contractsBeforeEndTurn, setContractAuctionMinimized, refreshContractsUi, abandonBlock, contractFeeDue, payContractFee, abandonContract, timepieceBadge, renderContractAuctionStep, openCompletedContracts, openBankTab } from './contracts-ui.js';
+import { initContractsUi, closeContractsPanel, contractSpaceName, contractsBeforeEndTurn, setContractAuctionMinimized, refreshContractsUi, abandonBlock, contractFeeDue, payContractFee, abandonContract, timepieceBadge, renderContractAuctionStep, openCompletedContracts, openBankTab, openAugmentWizard, firstAugmentShape } from './contracts-ui.js';
 import { starshipHexSvg, starshipTokenSvg } from './starship-chit.js';
 import { getBernalSprite } from './bernal-sprite.js';
 import { fuelTankCylinderMarkup, fuelTransferSectionMarkup } from './fuel-tank-view.js';
@@ -10340,20 +10340,20 @@ function humanizeOnlineOpError(code, detail) {
     abandon_needs_anarchy: 'A contract can only be abandoned during Anarchy.',
     abandon_at_leo_or_bernal: 'Bring the contract back to LEO or to an anchored Bernal to abandon it (or abandon it from your hand).',
     military_contract_cannot_abandon: 'A military contract can never be abandoned.',
-    needs_beo_colony: 'Implanting needs a BEO Colony: one of your Bernals anchored Dirtside (not your Home Bernal).',
+    needs_beo_colony: 'Implanting needs a BEO Colony: a Colony at one of your Factories, or one of your Bernals anchored Dirtside (not your Home Bernal).',
     needs_beo_colony_since_turn_start: 'Spaceborn needs a BEO Colony held since the start of your turn.',
     spacer_union: 'Spacer Union: no earthborn while you hold a spaceborn.',
-    no_colonist_here: 'No Colonist is aboard that Bernal.',
+    no_colonist_here: 'No Colonist of yours at that anchored Bernal.',
     no_colony: 'Not your Colony.',
     enterprise_needs_peace: 'Not during War.',
     enterprise_or_assembly: 'Assembly or Enterprise, not both.',
     not_an_enterprise: 'Not a fulfilled contract.',
     already_partner: 'Already a partner there.',
     bad_enterprise_owner: 'Pick an opponent\'s contract.',
-    colonist_not_here: 'That Colonist is not aboard the Bernal.',
+    colonist_not_here: 'That Colonist is not at the Bernal.',
     not_in_portfolio: `None of your fulfilled contracts shows that cybernetics icon${detail && detail.shape ? ` (${detail.shape})` : ''}.`,
-    chit_in_use: 'You only have one chit of that shape, and it is implanted elsewhere: juggle it off a Colonist aboard first.',
-    chit_not_colocated: 'That chit is on a Colonist who is not aboard this Bernal.',
+    chit_in_use: 'You only have one chit of that shape, and it is implanted elsewhere: juggle it off a Colonist here first.',
+    chit_not_colocated: 'That chit is on a Colonist somewhere else.',
     parenthood_not_yet: 'Parenthood needs M2: implant the heart\'s other side.',
     no_futurists: 'Only Futurists may win a contract outright.',
     no_starchild: 'Only Starchild may flip a chit.',
@@ -14067,6 +14067,7 @@ function mountStackTransfer(cardsHost, footerHost, stackId, opts = {}) {
       // Bernal"). Both are boost / boarding stations (2A6) and the server takes
       // the sale from either.
       if (_online && !isFuel && slot.kind !== 'crew' && !slot.promoted && card
+          && !CONTRACTS_BY_ID[slot.id]
           && typeof stackId === 'string' && stackId.startsWith('bernal')
           && slot.face === blackSideFaceClient(card)) {
         const homeBn = myHomeBernal();
@@ -14777,6 +14778,7 @@ function openUnifiedStackInspector(stackId) {
         const sellsFromHere = stackId === 'leo'
           || (homeBn && stackId === `bernal${getMyBernals().indexOf(homeBn)}`);
         if (sellsFromHere && _online && slot.kind !== 'crew' && !slot.promoted
+            && !CONTRACTS_BY_ID[slot.id]
             && slot.face === blackSideFaceClient(card)) {
           const sellVal = leoBlackSideValue(card);
           const sellBtn = document.createElement('button');
@@ -22713,6 +22715,13 @@ function openOpsMenu() {
   if (tradePortReady()) {
     addOp('🏪 Trade Port (free)', 'Start of turn: discard 2 hand cards to take the top card of a patent deck. Free action.', doTradePort);
   }
+  // M4 Implant (4C4): the Augment operation, once a fulfilled contract put a
+  // cybernetics icon in your portfolio.
+  const augShape = (_onlineSnapshot && _onlineSnapshot.m4) ? firstAugmentShape() : null;
+  if (augShape) {
+    addOp('🧬 Implant', 'Place augmentation chits on your Colonists (Crew without Module 2). Costs one operation.',
+      () => openAugmentWizard(augShape));
+  }
   if (piggybackAllowance(_onlineSnapshot) > 0) {
     addOp(`🚀 Piggyback (up to mass ${piggybackAllowance(_onlineSnapshot)}, free)`, 'Ride an opponent\'s launch: boost hand cards to LEO for free.', doPiggyback);
   }
@@ -25741,6 +25750,8 @@ function stationSaleEntries() {
   const out = [];
   for (const slot of slots) {
     if (!slot || slot.kind === 'crew' || slot.kind === 'fuel' || slot.promoted) continue;
+    // A boosted contract is not a market good.
+    if (CONTRACTS_BY_ID[slot.id]) continue;
     const card = PATENTS_BY_ID[slot.id];
     if (!card || card.type === 'colonist') continue;
     if (slot.face !== blackSideFaceClient(card)) continue;
