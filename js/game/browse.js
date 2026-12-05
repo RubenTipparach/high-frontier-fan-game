@@ -13103,12 +13103,12 @@ function myCrewReactorKinds() {
     kinds = kinds ? Array.from(new Set([...kinds, ...pw.crewOnBoardReactor])) : [...pw.crewOnBoardReactor];
   }
   // M4 Battery on your Crew (engine batteryCrewKinds): side 1 the pulse
-  // generator, side 2 the X exotic reactor. Augments exist only in M4, which never runs with M2.
+  // generator, side 2 the X exotic reactor.
   const bat = (mySnapshotPlayer() || {}).augments;
   const b = bat && bat.battery;
-  // A Battery on one Crew card supplies through that slot (slot.augSupplies);
-  // only an older Colony chit powers every Crew.
-  const bk = (b && !b.crewId) ? (b.side === 1 ? ['gen-radioisotope'] : b.side === 2 ? ['reactor-fission'] : []) : [];
+  // A Battery on one Crew card (or, with M2, one Colonist) supplies through
+  // that slot (slot.augSupplies); only an older Colony chit powers every Crew.
+  const bk = (b && !b.crewId && !b.colonistId) ? (b.side === 1 ? ['gen-radioisotope'] : b.side === 2 ? ['reactor-fission'] : []) : [];
   if (bk.length) kinds = Array.from(new Set([...(kinds || []), ...bk]));
   return kinds;
 }
@@ -36664,14 +36664,15 @@ export const STATS = {
 // M4 contracts UI (contracts-ui.js): reads the cached snapshot, routes on-turn
 // actions through submitOnlineOp and auction bids (any seat) through the
 // auction submitter, exactly like the patent auction.
-// M4 augmentation chits drawn on Crew cards (any seat's crew: augments are
-// open information).
+// M4 augmentation chits drawn on the card that holds them: a Crew card, or
+// with M2 a Colonist (any seat's: augments are open information).
 setAugChitHook((cardId) => {
   if (!isM4() || !_onlineSnapshot) return null;
   const out = [];
   for (const p of (_onlineSnapshot.players || [])) {
     for (const [shape, a] of Object.entries(p.augments || {})) {
-      if (a && a.crewId && String(a.crewId) === String(cardId)) out.push([shape, a.side]);
+      const holder = a && (a.crewId || a.colonistId);
+      if (holder && String(holder) === String(cardId)) out.push([shape, a.side]);
     }
   }
   return out;
