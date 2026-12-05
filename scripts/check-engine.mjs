@@ -13361,6 +13361,40 @@ check('M4 + M2 promotion counts (4C7e): a Bernal needs 3 different augmentations
   return `${found.bern.name} at ${found.siteId}: 2 refused, 3 promoted, Home refused (${r.error})`;
 });
 
+check('Augment any number of times a turn: the first Implant spends the operation, later ones are free', () => {
+  const withShape = (sh) => conFace((f) => (f.cybernetics || []).includes(sh));
+  // Without M2: chits on a Colony.
+  const st = startedGame({ m4: true });
+  const me = currentPlayerOf(st);
+  fulfilledWith(me, withShape('jar'), withShape('heart'), withShape('battery'));
+  st.colonies = { ceres: { ownerId: me.profileId } };
+  me.opsRemaining = 1;
+  let r = op(st, 'IMPLANT', me.profileId, { colony: 'ceres', implants: [{ shape: 'jar', side: 2 }] });
+  assert(r.ok, `first implant: ${r.error}`);
+  let P = pl(r.state, me.profileId);
+  assert(P.opsRemaining === 0 && P.augmentOpThisTurn, `first implant spent the operation: ops ${P.opsRemaining}`);
+  r = op(r.state, 'IMPLANT', me.profileId, { colony: 'ceres', implants: [{ shape: 'heart', side: 2 }] });
+  assert(r.ok, `second implant: ${r.error}`);
+  r = op(r.state, 'IMPLANT', me.profileId, { colony: 'ceres', remove: ['jar'], implants: [{ shape: 'battery', side: 2 }] });
+  assert(r.ok, `third implant with a juggle: ${r.error}`);
+  P = pl(r.state, me.profileId);
+  assert(P.opsRemaining === 0 && P.augments.heart && P.augments.battery && !P.augments.jar, `chits ${JSON.stringify(P.augments)}`);
+  // A new turn closes it: no operation left means no Implant.
+  const nx = JSON.parse(JSON.stringify(r.state));
+  pl(nx, me.profileId).augmentOpThisTurn = false;
+  const shut = op(nx, 'IMPLANT', me.profileId, { colony: 'ceres', implants: [{ shape: 'jar', side: 2 }] });
+  assert(!shut.ok && shut.error === 'no_ops_left', `next turn without an operation: ${shut.error || 'accepted'}`);
+  // With M2: chits on Colonists at an anchored Bernal.
+  const shape = conByCode('M4N242F').faces.primary.cybernetics[0];
+  const g = augGame();
+  g.P.opsRemaining = 1;
+  let m = op(g.st, 'IMPLANT', g.P.profileId, { bernal: 0, implants: [{ colonistId: 'col_biomechs', shape, side: 2 }] });
+  assert(m.ok && pl(m.state, g.P.profileId).opsRemaining === 0, `M2 first implant: ${m.error}`);
+  m = op(m.state, 'IMPLANT', g.P.profileId, { bernal: 0, remove: [shape], implants: [{ colonistId: 'col_biomechs', shape, side: 2 }] });
+  assert(m.ok, `M2 second implant: ${m.error}`);
+  return 'three Implants on one operation without M2, two with M2; a new turn needs the operation again';
+});
+
 // The smoke verdict above runs before the checks added below it; this one
 // covers every check in the file.
 check('CEO Solitaire carries M4: contract decks, and a contract auction is won unopposed', () => {

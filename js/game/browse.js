@@ -17115,7 +17115,12 @@ function ensureMapShell(host) {
     // While an operation is still in hand this button IS the ops-menu opener
     // (its label reads "Ops"): use the op first. Only once ops are spent does
     // tapping it end the turn.
-    if (getOpsRemaining() > 0) { openOpsMenu(); return; }
+    // The Augment operation runs any number of times a turn once begun, so
+    // while it is open the button keeps opening the ops menu (which then
+    // carries its own End turn entry).
+    const endFromMenu = _endTurnFromOpsMenu;
+    _endTurnFromOpsMenu = false;
+    if (getOpsRemaining() > 0 || (!endFromMenu && augmentStillOpen())) { openOpsMenu(); return; }
     // Confirm before ending with budget the player could still use: an
     // operational rocket (active thruster) plus an unspent move. (Ops are
     // always 0 here, since ops > 0 opens the menu above.)
@@ -17425,18 +17430,19 @@ function ensureMapShell(host) {
       // the turn yet). Otherwise, an unspent operation reads "Ops" (and opens
       // the operations menu); only once ops are spent is it the End turn
       // button, which can glow when no auction lot is waiting on a bid.
-      const hasOps = ops > 0;
+      const hasOps = ops > 0 || augmentStillOpen();
       endTurnBtn.textContent = auctionInProgress
         ? '🔨 Auctioning'
         : (hasOps ? '⚙ Ops' : '⏭ End turn');
       endTurnBtn.classList.toggle('is-ops', hasOps && !lockedByOnline && !auctionInProgress);
       endTurnBtn.classList.toggle('needs-end',
-        ops <= 0 && !auctionInProgress && !lockedByOnline);
+        !hasOps && !auctionInProgress && !lockedByOnline);
       endTurnBtn.title = lockedByOnline
         ? 'Waiting for your turn.'
         : (auctionInProgress
           ? 'An auction is open - resolve it before ending your turn.'
-          : (hasOps ? 'You still have an operation - tap to use it' : 'End your turn'));
+          : (ops > 0 ? 'You still have an operation - tap to use it'
+            : hasOps ? 'Implant more chits, or end your turn' : 'End your turn'));
       // "Next table": when I'm just WAITING on other players here, and another of
       // my games needs me, turn the dead End-turn button into a jump to that
       // table instead. I'm idle-waiting when it's not my turn (locked) OR an
@@ -22644,6 +22650,14 @@ async function passTurn() {
 // player's main decision aid: it lists what they can spend their
 // one operation on this turn, with the always-available ops as
 // one-tap shortcuts (Income first) and the context ops as hints.
+// The Augment operation (M4) is under way this turn: the first Implant spent
+// the operation and every later one this turn is free.
+let _endTurnFromOpsMenu = false;
+function augmentStillOpen() {
+  if (!_online || !_onlineSnapshot || !_onlineSnapshot.m4 || !isOnlineMyTurn()) return false;
+  const me = mySnapshotPlayer();
+  return !!(me && me.augmentOpThisTurn && firstAugmentShape());
+}
 function openOpsMenu() {
   document.querySelector('.ops-menu-overlay')?.remove();
   const overlay = document.createElement('div');
@@ -22676,8 +22690,11 @@ function openOpsMenu() {
     </ul>
   `;
   const now = panel.querySelector('#ops-menu-now');
-  const addOp = (label, title, fn, enabled = true) => {
+  // With the operation spent (the menu is open only because the Augment
+  // operation still is), list just the free entries.
+  const addOp = (label, title, fn, enabled = true, free = false) => {
     const b = document.createElement('button');
+    if (ops <= 0 && !free) return b;
     b.type = 'button';
     b.className = 'ops-menu-op modal-btn stack';
     b.disabled = !enabled;
@@ -22713,17 +22730,30 @@ function openOpsMenu() {
     'Take no other operation: bank +1 aqua and end your turn.',
     passTurn);
   if (tradePortReady()) {
-    addOp('🏪 Trade Port (free)', 'Start of turn: discard 2 hand cards to take the top card of a patent deck. Free action.', doTradePort);
+    addOp('🏪 Trade Port (free)', 'Start of turn: discard 2 hand cards to take the top card of a patent deck. Free action.', doTradePort, true, true);
   }
   // M4 Implant (4C4): the Augment operation, once a fulfilled contract put a
   // cybernetics icon in your portfolio.
   const augShape = (_onlineSnapshot && _onlineSnapshot.m4) ? firstAugmentShape() : null;
+  // The first Implant of the turn spends the operation; every later one this
+  // turn is free (the same Augment operation, any number of times).
+  const augOpen = !!(augShape && (mySnapshotPlayer() || {}).augmentOpThisTurn);
   if (augShape) {
-    addOp('🧬 Implant', 'Place augmentation chits on your Colonists (Crew without Module 2). Costs one operation.',
-      () => openAugmentWizard(augShape));
+    addOp(augOpen ? '🧬 Implant (free)' : '🧬 Implant',
+      augOpen ? 'Place more augmentation chits this turn. Free: your Augment operation is already under way.'
+        : 'Place augmentation chits on your Colonists (Crew without Module 2). Costs one operation.',
+      () => openAugmentWizard(augShape), true, augOpen);
+  }
+  // The operation is spent but the Augment operation is still open: the menu
+  // is how the turn ends too.
+  if (ops <= 0 && augOpen) {
+    addOp('⏭ End turn', 'End your turn.', () => {
+      _endTurnFromOpsMenu = true;
+      document.getElementById('turn-end')?.click();
+    }, true, true);
   }
   if (piggybackAllowance(_onlineSnapshot) > 0) {
-    addOp(`🚀 Piggyback (up to mass ${piggybackAllowance(_onlineSnapshot)}, free)`, 'Ride an opponent\'s launch: boost hand cards to LEO for free.', doPiggyback);
+    addOp(`🚀 Piggyback (up to mass ${piggybackAllowance(_onlineSnapshot)}, free)`, 'Ride an opponent\'s launch: boost hand cards to LEO for free.', doPiggyback, true, true);
   }
 
   // Site-op shortcuts: sites where a site-op is possible (your
