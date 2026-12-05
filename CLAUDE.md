@@ -277,7 +277,10 @@ per room and carried into the game state as a boolean (`state.m0`,
   a tip. A contract with the humans-on-board icon (a manned contract) counts as
   a Human for Glitch repair and for glory chits (load, carry, parade, Tragedy),
   and for nothing else yet (owner 2026-11-25; `engine.js#isGloryHuman`,
-  `stackCanFixGlitch`). The contract auction is ONLY the last step of the Fundraise window (no
+  `stackCanFixGlitch`). The Augment operation runs any number of times a turn: the first IMPLANT spends
+  the operation, every later one that turn is free (`player.augmentOpThisTurn`;
+  user 2026-12-05), and while it is open the toolbar keeps opening the ops menu,
+  which then lists only the free entries plus End turn. The contract auction is ONLY the last step of the Fundraise window (no
   toolbar or Market button starts it); the turn bar
   carries a timepiece badge ("N turns left") that opens the contract and where
   it is.

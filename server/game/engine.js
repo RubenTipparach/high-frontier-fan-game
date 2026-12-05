@@ -14793,6 +14793,10 @@ function openTurnFor(state, player) {
     player.contractAuctionDone = false;
     player.lateFeePaidThisTurn = 0;
     player.implantFreeUsed = false;
+    // The Augment operation is open once this turn's first IMPLANT spent the
+    // operation: every later IMPLANT this turn rides it free (user 2026-12-05,
+    // "any number of times"), like Boost and the raygun scan.
+    player.augmentOpThisTurn = false;
     // 4C2a: whether a BEO Colony was owned since the start of this turn.
     if (state.m2) player.beoAtTurnStart = hasBeoColony(state, player);
     if (player.transportUsed) delete player.transportUsed;
@@ -17994,7 +17998,8 @@ function applyImplant(state, op, player) {
     || bernalDirtsides(state, bn, player).includes(String(player.freeImplantSite)));
   // Life Support Test Protocol (Exodus back): Implant is a free action.
   const lstp = contractAbilityCount(state, player, 'freeImplant') > 0;
-  const free = (industrialist && !player.implantFreeUsed) || goo || lstp;
+  const open = !!player.augmentOpThisTurn;
+  const free = open || (industrialist && !player.implantFreeUsed) || goo || lstp;
   if (!free && player.opsRemaining <= 0) return fail('no_ops_left');
   player.augments = player.augments || {};
   const removes = Array.isArray(op.remove) ? op.remove.map(String) : [];
@@ -18034,13 +18039,14 @@ function applyImplant(state, op, player) {
       parts.push(`a child is on the way (${CHILD_YEARS} years)`);
     }
   }
-  if (goo) delete player.freeImplantSite;
+  if (open) { /* this turn's Augment operation is already open */ }
+  else if (goo) delete player.freeImplantSite;
   else if (lstp) { /* always free */ }
   else if (free) player.implantFreeUsed = true;
-  else player.opsRemaining -= 1;
+  else { player.opsRemaining -= 1; player.augmentOpThisTurn = true; }
   syncCrewAugmentMarks(state);
   const where = (siteById(bn.siteId) || {}).name || 'the Bernal';
-  return { ok: true, state, log: `${player.name} ${parts.join(' and ')} at ${where}${goo ? ' (Nanite Goo: free)' : free ? ' (Industrialist: free)' : ''}.` };
+  return { ok: true, state, log: `${player.name} ${parts.join(' and ')} at ${where}${open ? '' : goo ? ' (Nanite Goo: free)' : free ? ' (Industrialist: free)' : ''}.` };
 }
 // IMPLANT without Module 2 (user ruling 2026-11-17: "augmentations without m2
 // use regular colonies instead of bernal"): there are no Colonists or Bernals,
@@ -18051,7 +18057,7 @@ function applyImplantAtColony(state, op, player) {
   const siteId = String(op.colony || '');
   const col = (state.colonies || {})[siteId];
   if (!col || col.ownerId !== player.profileId) return fail('no_colony');
-  if (player.opsRemaining <= 0) return fail('no_ops_left');
+  if (!player.augmentOpThisTurn && player.opsRemaining <= 0) return fail('no_ops_left');
   player.augments = player.augments || {};
   const removes = Array.isArray(op.remove) ? op.remove.map(String) : [];
   const implants = Array.isArray(op.implants) ? op.implants : [];
@@ -18076,7 +18082,7 @@ function applyImplantAtColony(state, op, player) {
     player.augments[shape] = { colonySite: siteId, side };
     parts.push(`implanted ${shape} (side ${side})`);
   }
-  player.opsRemaining -= 1;
+  if (!player.augmentOpThisTurn) { player.opsRemaining -= 1; player.augmentOpThisTurn = true; }
   syncCrewAugmentMarks(state);
   return { ok: true, state, log: `${player.name} ${parts.join(' and ')} at the ${where} Colony.` };
 }
@@ -18087,7 +18093,7 @@ function applyImplantAtColony(state, op, player) {
 // that Crew founds a Colony or leaves play; a Crew death keeps it.
 // op = { remove: [shape], implants: [{ shape, side, crewId }] }.
 function applyImplantOnCrew(state, op, player) {
-  if (player.opsRemaining <= 0) return fail('no_ops_left');
+  if (!player.augmentOpThisTurn && player.opsRemaining <= 0) return fail('no_ops_left');
   player.augments = player.augments || {};
   const removes = Array.isArray(op.remove) ? [...new Set(op.remove.map(String))] : [];
   const implants = Array.isArray(op.implants) ? op.implants : [];
@@ -18116,7 +18122,7 @@ function applyImplantOnCrew(state, op, player) {
     const atName = at === 'leo' ? 'LEO' : ((siteById(at) || {}).name || at);
     parts.push(`augmented ${cardNameOf(crewId)} with ${shape} (side ${side}) at ${(state.colonies || {})[at] ? `the ${atName} Colony` : atName}`);
   }
-  player.opsRemaining -= 1;
+  if (!player.augmentOpThisTurn) { player.opsRemaining -= 1; player.augmentOpThisTurn = true; }
   syncCrewAugmentMarks(state);
   return { ok: true, state, log: `${player.name} ${parts.join('; ')}.` };
 }
