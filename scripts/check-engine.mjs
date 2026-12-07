@@ -4744,6 +4744,27 @@ check('a rocket resolves its solar zone from the wire slug it is parked on', () 
   return `Mars/Ceres/waypoint all resolve, the turn stamp wins, and the zone moves thrust (Mars ${mars}, Mercury ${mercury})`;
 });
 
+check('A solar REACTOR in the chain makes the thruster solar-driven (D-D Fusion Magneto-Inertial)', () => {
+  // Player report 2026-12-07: an Ablative Plate powered by the D-D Fusion
+  // Magneto-Inertial (a solar reactor) ignored the Ceres zone's -2.
+  const THR = 'thr_ablative_plate';
+  const thrustAt = (slug, reactor) => {
+    const st = startedGame({ seats: 2 });
+    const me = st.players[0];
+    me.rocket.siteId = slug;
+    me.rocket.turnStartSiteId = slug;
+    me.rocket.stack = [{ id: THR, kind: 'patent', face: 'primary' }, { id: reactor, kind: 'patent', face: 'primary' }];
+    me.rocket.activeThrusterId = THR;
+    me.rocket.tank = 0;
+    return activeNetThrust(me.rocket, false, 0, 0, null);
+  };
+  const DD = 'rea_d_d_fusion_magneto_inertial';
+  const earth = thrustAt('leo', DD);
+  const ceres = thrustAt('ceres', DD);
+  assert(earth - ceres === 2, `the Ceres zone did not take 2 off a solar-reactor thruster (Earth ${earth}, Ceres ${ceres})`);
+  return `Ablative Plate + D-D Fusion Magneto-Inertial: Earth zone ${earth}, Ceres zone ${ceres}`;
+});
+
 check('MOONCABLE pipes at most 7 tanks, and only once a turn', () => {
   const st = mooncableGame();
   const first = dirtRefuel(st, 99);

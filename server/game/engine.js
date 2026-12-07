@@ -3922,18 +3922,19 @@ function activeNetThrust(rocket, powersat = false, solarBonus = 0, powersatFutur
   // null-solar zone (Neptune outward) kills solar thrust entirely.
   let solarDriven = faceHasSolar(f);
   if (!solarDriven) {
-    // Mirror of rocket.js: solar-driven when any generator in the RESOLVED
-    // modifier chain is a solar electric generator, INCLUDING a multi-hop chain
-    // (thruster -> pulse generator -> solar electric generator). The old
-    // check only saw the thruster's DIRECT electric supplier, missing a solar
-    // generator at depth 2. modifierChain already excludes idle + post-reactor
-    // generators, so scanning it keeps the "idle solar generator" guard.
+    // Mirror of rocket.js: solar-driven when any card in the RESOLVED modifier
+    // chain (the first reactor and the generators before it) shows the solar
+    // symbol - a solar electric generator, or a solar REACTOR such as the D-D
+    // Fusion Magneto-Inertial (player report 2026-12-07: an earlier version
+    // only accepted a solar card that supplied gen-electric, so a solar reactor
+    // never shifted thrust). modifierChain already excludes idle + post-reactor
+    // cards, so an idle solar card still does not count.
     if (!isGwThruster) for (const cid of chain.modifierChain) {
       const s = rocket.stack.find((x) => x.id === cid);
       const c = s && PATENTS_BY_ID[s.id];
       if (!c) continue;
       const cf = slotFace(s, c);
-      if (faceHasSolar(cf) && (cf.supplies || []).includes('gen-electric')) { solarDriven = true; break; }
+      if (faceHasSolar(cf)) { solarDriven = true; break; }
     }
   }
   if (solarDriven) {
