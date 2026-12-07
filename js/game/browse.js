@@ -13036,9 +13036,9 @@ function getMyBernals() {
   return (me && Array.isArray(me.bernals)) ? me.bernals : [];
 }
 // Net-thrust bonus my anchored Solar Cell Bernal grants my solar spacecraft
-// (+1 anchored / +2 promoted). Mirror of the server (solarCellThrustBonus).
+// (+1 as my Home Bernal / +2 promoted, anchored anywhere). Mirror of the server (solarCellThrustBonus).
 function mySolarCellThrustBonus() {
-  try { return solarCellThrustBonus(getMyBernals()); } catch { return 0; }
+  try { return solarCellThrustBonus(getMyBernals(), isHomeBernalUnit); } catch { return 0; }
 }
 // The letter of my outpost at a server site slug, or null. Used to target
 // isotope-card production (produced into that outpost).
@@ -13077,6 +13077,8 @@ function iOwnGwOfSpectral(spectral) {
 // NOT a Home Bernal, and a player has at most one Home Bernal ever.
 function isHomeBernalUnit(bn) {
   if (!bn || !bn.anchored) return false;
+  // V9 Sirens record home-ness at anchoring (mirror of engine.js#isHomeBernal).
+  if (typeof bn.home === 'boolean') return bn.home;
   if (bn.cardId === 'ber_geo_elevator_bernal' && bn.siteId === 'burn-geo') return true;
   return !!(bn.siteId && NODE_TAGS[String(bn.siteId)] && NODE_TAGS[String(bn.siteId)].homeBernal);
 }

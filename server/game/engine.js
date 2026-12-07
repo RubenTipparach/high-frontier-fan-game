@@ -5875,7 +5875,7 @@ function applyMove(state, op, player) {
   const powersat = hasPowersat(state, player);   // +1 push thrust + Safe Factory-Assist
   // Push thrust also arrives from a rival ESA's beam (thrust only, no assist).
   const powersatPush = powersatPushFor(state, player);
-  const solarBonus = solarCellThrustBonus(player.bernals);   // anchored Solar Cell Bernal: +1/+2 to solar craft
+  const solarBonus = solarCellThrustBonus(player.bernals, isHomeBernal);   // anchored Solar Cell Bernal: +1/+2 to solar craft
   const powersatFutureBonus = hasFutureEffect(player, 'powersatPlus2') ? 2 : 0;   // MASS BEAM Future
   const perBurn = thrusterFuelPerBurn(player.rocket, playerCrewReactorKinds(player));            // fuel steps per burn
   const dryMass = rocketDryMass(player.rocket.stack.reduce((mm, s) => mm + slotMass(s), 0));
@@ -10290,7 +10290,7 @@ function applySetBernalFigure(state, op, player) {
 // A Home Bernal = an ANCHORED Bernal that is the crew's home: the GEO Elevator
 // Bernal anchored at GEO (by card identity), or any Bernal anchored at a site
 // the admin flagged as a Home Bernal anchor.
-function isHomeBernal(bn) {
+export function isHomeBernal(bn) {
   if (!bn || !bn.anchored) return false;
   // V9 Sirens: home orbits are scoped by species, so "is this space a home
   // orbit" is no longer a question the MAP alone can answer - it depends on who
@@ -13998,7 +13998,7 @@ function bestBigThruster(state, player) {
   const rocket = player && player.rocket;
   if (!rocket || !Array.isArray(rocket.stack)) return null;
   const powersat = hasPowersat(state, player);
-  const solarBonus = solarCellThrustBonus(player.bernals);
+  const solarBonus = solarCellThrustBonus(player.bernals, isHomeBernal);
   const futureBonus = hasFutureEffect(player, 'powersatPlus2') ? 2 : 0;
   const kinds = playerCrewReactorKinds(player);
   let best = null;

@@ -20,7 +20,7 @@ import { db, nowMs } from './db.js';
 import { createInitialState } from './game/state.js';
 import { CONTRACTS_BY_ID, sideFace as contractSideFace } from '../data/contracts.js';
 import { CREW_BY_ID } from '../data/crew.js';
-import { contractStepPlaces, applyOperation, SUPPORTED_OPS, NEEDS_TURN_BASE, reconstructTurnActions, slotMass, activeNetThrust, thrusterFuelPerBurn, rocketDryMass, ceoSoloView, bernalVpByPlayer, bernalRowsByPlayer, assemblyVpByPlayer, liveScoreboard, rocketSolarZone, auctionWaitingOn, inSpacerUnion, driveTutorialBots, migrateGloryCrewBindings, elevatorConnectedFactorySet, pinnedFactorySlugs, playerHasColonistPower, playerCrewReactorKinds, decksFor, repairSpeciesDeckSplit, repairSirensAssembly, autoFixGlitches, canLooseOutpostWater, outpostWater } from './game/engine.js';
+import { contractStepPlaces, applyOperation, SUPPORTED_OPS, NEEDS_TURN_BASE, reconstructTurnActions, slotMass, activeNetThrust, thrusterFuelPerBurn, rocketDryMass, ceoSoloView, bernalVpByPlayer, bernalRowsByPlayer, assemblyVpByPlayer, liveScoreboard, rocketSolarZone, auctionWaitingOn, inSpacerUnion, driveTutorialBots, migrateGloryCrewBindings, elevatorConnectedFactorySet, pinnedFactorySlugs, playerHasColonistPower, playerCrewReactorKinds, decksFor, repairSpeciesDeckSplit, repairSirensAssembly, autoFixGlitches, canLooseOutpostWater, outpostWater, isHomeBernal } from './game/engine.js';
 import { randomSeed, makeRng, shuffle } from './game/rng.js';
 import { COLONISTS } from '../data/colonists.js';
 import { siteBySlug, nodeBySlug, resolveNodeRef, leoSlug } from './game/planner-graph.js';
@@ -2368,7 +2368,7 @@ function adminGameStateView(gameId) {
         // Thrust calc (the same activeNetThrust the move/lift gate uses): net
         // thrust after support-chain + weight-class + solar modifiers, and the
         // fuel steps each burn spends. null when no active thruster.
-        netThrust: r.activeThrusterId ? activeNetThrust(r, false, solarCellThrustBonus(p.bernals), 0, playerCrewReactorKinds(p)) : null,
+        netThrust: r.activeThrusterId ? activeNetThrust(r, false, solarCellThrustBonus(p.bernals, isHomeBernal), 0, playerCrewReactorKinds(p)) : null,
         fuelPerBurn: r.activeThrusterId ? thrusterFuelPerBurn(r, playerCrewReactorKinds(p)) : null,
         thrusterName: r.activeThrusterId ? cardLabel(r.activeThrusterId) : null,
       },

@@ -21,7 +21,7 @@ import { SITES_BY_ID as SITES_BY_ID_X } from '../data/sites.js';
 import { NODE_TAGS as NODE_TAGS_X } from '../data/node-tags.js';
 import { hotSeatWaitingOn, resolveHotSeatActor } from '../data/hot-seat.js';
 import { applyOperation, slotMass, autoFixGlitches, liveScoreboard, bernalVpByPlayer, bernalRowsByPlayer, assemblyVpByPlayer, repairSpeciesDeckSplit, cycleMarketDecks, rocketSolarZone, activeNetThrust, outpostWater, buildFutureCtx, resolveSunspotEvent, computeFinalScores } from '../server/game/engine.js';
-import { BERNALS } from '../data/bernals.js';
+import { BERNALS, SOLAR_CELL_BERNAL_ID, solarCellThrustBonus } from '../data/bernals.js';
 import { FUTURE_GOALS, SYNODIC_COMET_IDS, CENTAUR_SITE_IDS } from '../data/future-goals.js';
 import { PLANNER_SLUG_ALIASES } from '../data/site-aliases.js';
 import { slugify } from '../data/planner-ids.js';
@@ -4763,6 +4763,19 @@ check('A solar REACTOR in the chain makes the thruster solar-driven (D-D Fusion 
   const ceres = thrustAt('ceres', DD);
   assert(earth - ceres === 2, `the Ceres zone did not take 2 off a solar-reactor thruster (Earth ${earth}, Ceres ${ceres})`);
   return `Ablative Plate + D-D Fusion Magneto-Inertial: Earth zone ${earth}, Ceres zone ${ceres}`;
+});
+
+check('Solar Cell Bernal: HOME +1 on the white face, +2 on the Lab side, never +3', () => {
+  // Player report 2026-12-07 asked for +3 at a home orbit. The purple Solar Cell
+  // Lab REPLACES the white face, so the HOME +1 does not add to its +2.
+  const bn = (over) => [{ cardId: SOLAR_CELL_BERNAL_ID, anchored: true, ...over }];
+  const home = () => true, away = () => false;
+  assert(solarCellThrustBonus(bn({}), home) === 1, 'white face at home: +1');
+  assert(solarCellThrustBonus(bn({}), away) === 0, 'white face away from home: 0 (HOME ability)');
+  assert(solarCellThrustBonus(bn({ face: 'secondary', promoted: true }), home) === 2, 'Lab at home: +2, not +3');
+  assert(solarCellThrustBonus(bn({ face: 'secondary', promoted: true }), away) === 2, 'Lab anchored anywhere: +2');
+  assert(solarCellThrustBonus(bn({ anchored: false, face: 'secondary' }), home) === 0, 'unanchored: 0');
+  return 'white +1 at home only; Lab +2 anywhere';
 });
 
 check('MOONCABLE pipes at most 7 tanks, and only once a turn', () => {
