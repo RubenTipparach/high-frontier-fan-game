@@ -10565,7 +10565,7 @@ function humanizeOnlineOpError(code, detail) {
     already_have_freighter: 'You already have a Freighter in play.',
     no_freighter: 'You have no Freighter in play.',
     load_limit: 'The Freighter is at its cargo load limit.',
-    factory_only: 'This Freighter can only take on cargo while parked at a Factory.',
+    factory_only: 'This Freighter can only take on cargo at a Factory, or at an Anchored Bernal outside its Home Orbit.',
     freighter_one_burn: 'The Freighter can only move one burn space per turn.',
     freighter_over_thrust: 'That route needs more burns than the Freighter can spend this turn (1 base, +1 with Powersat, plus any card-ability bonus for its current site).',
     not_promoted: 'Promote the Freighter first (flip it to its Purple-Side).',
@@ -12962,7 +12962,9 @@ function freighterLoadInfo() {
   const aboard = (fr.stack || []).reduce((m, s) => m + cargoSlotMass(s), 0);
   const factoryOnly = fd.factoryOnly != null ? !!fd.factoryOnly : !!(card && card.factoryOnly);
   const facs = (_onlineSnapshot && _onlineSnapshot.factories) || {};
-  const atFactory = !!(fr.siteId && facs[fr.siteId]);
+  // 1B3b: a Factory, or (Module 2) any Anchored Bernal not in its Home Orbit.
+  const atFactory = !!(fr.siteId && (facs[fr.siteId] || (isM2() && ((_onlineSnapshot && _onlineSnapshot.players) || [])
+    .some((p) => (p.bernals || []).some((bn) => bn && bn.anchored && String(bn.siteId) === String(fr.siteId) && !isHomeBernalUnit(bn))))));
   return { card, face, limit, aboard, room: Math.max(0, limit - aboard), factoryOnly, atFactory };
 }
 // Reason (string) a freighter cannot take on `mass` more cargo mass right now,
@@ -12972,7 +12974,7 @@ function freighterTransferBlock(mass, vehicleCargo = false) {
   const info = freighterLoadInfo();
   if (!info) return null;
   if (info.factoryOnly && !info.atFactory) {
-    return 'That freighter can only take on cargo while parked at a Factory.'
+    return 'That freighter can only take on cargo at a Factory' + (isM2() ? ' or an Anchored Bernal outside its Home Orbit.' : '.')
       + (vehicleCargo ? ' A spare Freighter card rides as cargo like anything else -'
         + ' to fly it instead, stow the Freighter you already have out.' : '');
   }

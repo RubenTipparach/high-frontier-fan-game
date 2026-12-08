@@ -8343,10 +8343,7 @@ function applyLoadFreighterWater(state, op, player) {
   if (fr.siteId !== outpost.siteId && !elevatorColocated(state, fr.siteId, outpost.siteId)) {
     return fail('not_colocated');
   }
-  if (freighterFactoryOnly(player)) {
-    const frSite = fr.siteId;
-    if (!(frSite && state.factories && state.factories[frSite])) return fail('factory_only');
-  }
+  if (freighterFactoryOnly(player) && !factoryLoadingSite(state, fr.siteId)) return fail('factory_only');
   const want = Math.floor(Number(op.amount));
   if (!Number.isFinite(want) || want <= 0) return fail('bad_amount');
   const stack = fr.stack = fr.stack || [];
@@ -8398,10 +8395,7 @@ function applyTransferFuelCard(state, op, player) {
   let amt = Math.min(want, have);
   if (to === 'freighter') {
     if (!player.freighter) return fail('no_freighter');
-    if (freighterFactoryOnly(player)) {
-      const frSite = player.freighter.siteId;
-      if (!(frSite && state.factories && state.factories[frSite])) return fail('factory_only');
-    }
+    if (freighterFactoryOnly(player) && !factoryLoadingSite(state, player.freighter.siteId)) return fail('factory_only');
     const aboard = dstArr.reduce((m, s) => m + slotMass(s), 0);
     const room = Math.max(0, freighterLoadLimit(player) - aboard);
     amt = Math.min(amt, room);
@@ -8607,6 +8601,16 @@ function freighterFactoryOnly(player) {
   const fd = card.faces && card.faces[face];
   if (fd && fd.factoryOnly != null) return !!fd.factoryOnly;
   return !!card.factoryOnly;
+}
+// Where a Factory-Loading-Only freighter may take on cargo (1B3b): a Factory,
+// or (Module 2) an Anchored Bernal that is not in its Home Orbit (scarce water
+// around Earth). Any player's Factory or Bernal, like the Factory always was.
+function factoryLoadingSite(state, siteId) {
+  if (!siteId) return false;
+  if (state.factories && state.factories[siteId]) return true;
+  if (!state.m2) return false;
+  return (state.players || []).some((p) => (p.bernals || []).some((bn) => bn && bn.anchored
+    && String(bn.siteId) === String(siteId) && !isHomeBernal(bn)));
 }
 // A BUILT Space Elevator joins its two ends into ONE location for cargo transfer
 // (rule 1B9): cards (and water FTs) move between the ends as if colocated. It is
@@ -8925,10 +8929,7 @@ function applyTransfer(state, op, player) {
     if (aboardMass + incomingMass > limit) return fail('load_limit', { limit, aboardMass, incomingMass });
     // Factory-Loading-Only freighters can only take on cargo at a Factory (1B):
     // the freighter's site must hold a factory.
-    if (freighterFactoryOnly(player)) {
-      const frSite = player.freighter.siteId;
-      if (!(frSite && state.factories && state.factories[frSite])) return fail('factory_only');
-    }
+    if (freighterFactoryOnly(player) && !factoryLoadingSite(state, player.freighter.siteId)) return fail('factory_only');
   }
 
   // ...and the ROCKET has its own limit: the fuel strip's MAX DRY MASS. Same

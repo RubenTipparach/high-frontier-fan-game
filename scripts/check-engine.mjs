@@ -7759,6 +7759,40 @@ check('a Push-dome Bernal (L2 Collimator) promotes only beside a push colony', (
   return 'refused by Hygiea and at Ceres; promoted beside the Cruithne push colony';
 });
 
+// Player report 2026-12-07: a Factory Loading Only Freighter could not load at
+// an anchored non-Home Bernal. 1B3b (Module 2 text): "at a Factory or Anchored
+// Bernal that is not in its Home Orbit".
+check('a Factory Loading Only Freighter loads at an anchored non-Home Bernal (M2)', () => {
+  const FR = 'fre_poodle_steam';
+  assert(PATENTS_BY_ID[FR].faces.primary.factoryOnly, 'Poodle Steam is Factory Loading Only on its white side');
+  const CARGO = PATENTS.find((c) => c.type === 'radiator' && (c.faces.primary.mass | 0) <= 2).id;
+  const tryLoad = ({ m2 = true, bernal = null } = {}) => {
+    let st = createInitialState({ players: [{ profileId: 1, name: 'P1', seat: 1 }, { profileId: 2, name: 'P2', seat: 2 }],
+      seed: 'check-engine', maxRounds: 5, m0: m2, m1: true, m2 });
+    for (const p of [...st.players]) {
+      const c = CREW.find((x) => x.color === p.color) || CREW[0];
+      st = applyOperation(st, { kind: 'PICK_CREW', cardId: c.id, face: 'primary' }, { profileId: p.profileId }).state;
+    }
+    const me = st.players[st.activeIndex];
+    const rival = st.players.find((p) => p !== me);
+    me.opsRemaining = 4;
+    me.freighter = { cardId: FR, face: 'primary', siteId: 'ceres', stack: [], tank: 0, wiring: {}, route: [] };
+    me.outposts = { A: { letter: 'A', siteId: 'ceres', cards: [{ id: CARGO, kind: 'patent', face: 'primary' }], tank: 0 } };
+    if (bernal) rival.bernals = [{ cardId: BERNALS[0].id, figure: 'kalpana', face: 'primary', promoted: false,
+      anchored: true, siteId: 'ceres', stack: [], tank: 0, wiring: {}, route: [], ...bernal }];
+    return applyOperation(st, { kind: 'TRANSFER', from: 'outpostA', to: 'freighter', cardIds: [CARGO] }, { profileId: me.profileId });
+  };
+  const none = tryLoad();
+  assert(!none.ok && none.error === 'factory_only', `no Factory or Bernal: ${none.error || 'loaded'}`);
+  const away = tryLoad({ bernal: { home: false } });
+  assert(away.ok, `beside a rival's anchored non-Home Bernal: ${away.error}`);
+  const home = tryLoad({ bernal: { home: true } });
+  assert(!home.ok && home.error === 'factory_only', `beside a Home-Orbit Bernal: ${home.error || 'loaded'}`);
+  const m1only = tryLoad({ m2: false, bernal: { home: false } });
+  assert(!m1only.ok && m1only.error === 'factory_only', `without Module 2: ${m1only.error || 'loaded'}`);
+  return 'refused with nothing there, at a Home-Orbit Bernal and without M2; loaded beside a non-Home Bernal';
+});
+
 // "Behind lander burns" means a TAGGED lander burn in the well, not any burn
 // pad. The well walk returned true for every burn, so Achilles - size 2, whose
 // only neighbour is the untagged burn-b23t0 - was refused liftoff AND denied
