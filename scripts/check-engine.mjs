@@ -7726,6 +7726,39 @@ check('a Bernal must be anchored to promote', () => {
   return `unanchored refused as bernal_not_anchored; anchored gets past it (${anchored.ok ? 'promoted' : anchored.error})`;
 });
 
+// Player report 2026-11-19: an L2 Collimator Bernal promoted out by the Hygiea
+// Family. Its Push dome needs a Push Colony (a colony on a push-icon site) on its
+// space or in its raygun line of sight (2A3a), not any colony.
+check('a Push-dome Bernal (L2 Collimator) promotes only beside a push colony', () => {
+  const bern = BERNALS.find((c) => c.id === 'ber_l2_collimator_bernal');
+  assert(bern && bern.promotionColony === 'Push', `Collimator dome: ${bern && bern.promotionColony}`);
+  const tryAt = (siteId, colonyAt) => {
+    let st = createInitialState({ players: [{ profileId: 1, name: 'P1', seat: 1 }],
+      seed: 'check-engine', maxRounds: 5, m0: true, m1: true, m2: true });
+    for (const p of [...st.players]) {
+      const c = CREW.find((x) => x.color === p.color) || CREW[0];
+      st = applyOperation(st, { kind: 'PICK_CREW', cardId: c.id, face: 'primary' }, { profileId: p.profileId }).state;
+    }
+    st.activeIndex = 0;
+    const me = st.players[0];
+    me.opsRemaining = 4;
+    if (colonyAt) st.colonies[colonyAt] = { ownerId: me.profileId, type: 'colony' };
+    me.bernals = [{
+      cardId: bern.id, figure: 'kalpana', face: 'primary', promoted: false, anchored: true,
+      siteId, stack: [], tank: 0, wiring: {}, route: [],
+      activeThrusterId: null, activeProspectorId: null, movesRemaining: 1,
+    }];
+    return applyOperation(st, { kind: 'PROMOTE', unit: 'bernal', cardId: bern.id }, { profileId: 1 });
+  };
+  const hygiea = tryAt('hoh-bpl5b', 'badenia');
+  assert(!hygiea.ok && hygiea.error === 'no_promotion_colony', `by Hygiea beside a Badenia colony: ${hygiea.error || 'promoted'}`);
+  const ceres = tryAt('ceres', 'ceres');
+  assert(!ceres.ok && ceres.error === 'no_promotion_colony', `at a Ceres colony (no push icon): ${ceres.error || 'promoted'}`);
+  const cruithne = tryAt('lag-whkzi', 'cruithne');
+  assert(cruithne.ok, `beside a Cruithne push colony: ${cruithne.error}`);
+  return 'refused by Hygiea and at Ceres; promoted beside the Cruithne push colony';
+});
+
 // "Behind lander burns" means a TAGGED lander burn in the well, not any burn
 // pad. The well walk returned true for every burn, so Achilles - size 2, whose
 // only neighbour is the untagged burn-b23t0 - was refused liftoff AND denied
