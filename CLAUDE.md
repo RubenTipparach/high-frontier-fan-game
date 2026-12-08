@@ -1082,7 +1082,7 @@ Operations (each one spends the turn's single operation):
 | Prospect | Evaluate and claim a site: ISRU <= Hydration, then roll 1d6 <= Site Size (Size > 5 auto-succeeds). | core |
 | Industrialize | Build a Factory: decommission a robonaut + refinery (plus supports) at a claimed site. | core |
 | ET Production | Produce a Black-Side card from Hand into a Factory matching the site's Spectral Type. | core |
-| Delivery | Move a Black-Side card from a Factory to LEO. Cost: FT = zones-from-Earth x2 (+1 if Site > 7). | core |
+| Delivery | Move a card (either side; house rule 2026-12-08, the book says Black-Side) from a Factory to LEO. Cost: FT = zones-from-Earth x2 (+1 if Site > 7). Off when M1 is in play (I9 is a "No Module 1" rule: Freighters haul instead). | core |
 | Fundraise | Replaces Income: place or move a delegate, gain 1 Aqua, run a vote tally. | M0 |
 | Promotion | Flip a Freighter / GW thruster / Colonist to its Purple-Side at its Promotion Site. | M1/M2 |
 | Nanofacture | Create a Mobile Factory at an anchored non-Home Bernal. | M1+M2 |

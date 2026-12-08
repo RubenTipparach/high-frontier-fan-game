@@ -7793,6 +7793,37 @@ check('a Factory Loading Only Freighter loads at an anchored non-Home Bernal (M2
   return 'refused with nothing there, at a Home-Orbit Bernal and without M2; loaded beside a non-Home Bernal';
 });
 
+// Delivery (I9, user 2026-12-08): a patent card on EITHER side ships from an
+// outpost at your Factory to LEO, and the operation is off when M1 is in play
+// (I9 is a "No Module 1" rule).
+check('Delivery ships a white- or black-side card, and is off with M1', () => {
+  const CARD = PATENTS.find((c) => c.type === 'radiator').id;
+  const tryDeliver = ({ m1 = false, face = 'primary', id = CARD } = {}) => {
+    let st = createInitialState({ players: [{ profileId: 1, name: 'P1', seat: 1 }],
+      seed: 'check-engine', maxRounds: 5, m1 });
+    for (const p of [...st.players]) {
+      const c = CREW.find((x) => x.color === p.color) || CREW[0];
+      st = applyOperation(st, { kind: 'PICK_CREW', cardId: c.id, face: 'primary' }, { profileId: p.profileId }).state;
+    }
+    const me = st.players[st.activeIndex];
+    me.opsRemaining = 4;
+    st.factories.ceres = { ownerId: me.profileId, spectralType: 'C' };
+    me.outposts = { A: { letter: 'A', siteId: 'ceres', cards: [{ id, kind: 'patent', face }], tank: 20 } };
+    return { r: applyOperation(st, { kind: 'DELIVERY', siteId: 'ceres', letter: 'A', cardId: id }, { profileId: me.profileId }), pid: me.profileId };
+  };
+  const white = tryDeliver({ face: 'primary' });
+  assert(white.r.ok, `white side: ${white.r.error}`);
+  const landed = white.r.state.players.find((p) => p.profileId === white.pid).leo.find((s) => s.id === CARD);
+  assert(landed && landed.face === 'primary', 'lands in LEO still white side up');
+  const black = tryDeliver({ face: 'secondary' });
+  assert(black.r.ok, `black side: ${black.r.error}`);
+  const m1 = tryDeliver({ m1: true });
+  assert(!m1.r.ok && m1.r.error === 'delivery_m1', `with M1: ${m1.r.error || 'delivered'}`);
+  const crew = tryDeliver({ id: CREW[0].id });
+  assert(!crew.r.ok && crew.r.error === 'not_deliverable', `a Crew card: ${crew.r.error || 'delivered'}`);
+  return 'white and black delivered; refused with M1 and for a Crew card';
+});
+
 // "Behind lander burns" means a TAGGED lander burn in the well, not any burn
 // pad. The well walk returned true for every burn, so Achilles - size 2, whose
 // only neighbour is the untagged burn-b23t0 - was refused liftoff AND denied

@@ -12980,6 +12980,8 @@ function applyDirtRefuel(state, op, player) {
 // bank: zones-from-Earth x2, +1 if the site number is over 7. Spends the
 // turn's operation. op = { siteId, letter, cardId }.
 function applyDelivery(state, op, player) {
+  // I9 is a "No Module 1" rule: with M1 the Freighters do the hauling.
+  if (state.m1) return fail('delivery_m1');
   const siteId = String(op.siteId || '');
   const letter = String(op.letter || '');
   const cardId = String(op.cardId || '');
@@ -12996,10 +12998,9 @@ function applyDelivery(state, op, player) {
   if (idx < 0) return fail('not_in_outpost');
   const slot = outpost.cards[idx];
   const dcard = PATENTS_BY_ID[cardId];
-  // Only a BLACK-side good delivers. The black face is SECONDARY for most cards
-  // but PRIMARY for GW thrusters / Freighters, so read it off the card type
-  // (a hard-coded 'secondary' here wrongly rejected a black GW thruster).
-  if (slot.face !== blackSideFace(dcard)) return fail('not_black_side');
+  // A patent card on EITHER side delivers (house rule, user 2026-12-08; I9 names
+  // a Black-Side card). Crew, Colonists and contracts do not ship as goods.
+  if (!dcard) return fail('not_deliverable');
   const zones = zonesFromEarth(site.solarZone);
   const cost = zones * 2 + (nodeSizeNumber(siteId) > 7 ? 1 : 0);
   const have = outpostWater(outpost);
@@ -13011,9 +13012,7 @@ function applyDelivery(state, op, player) {
   if (payIdx < 0) return fail('not_in_outpost');
   outpost.cards.splice(payIdx, 1);
   player.leo = player.leo || [];
-  // Preserve the card's black face (primary for GW / freighter, secondary else)
-  // so it lands in LEO as the same black good, not flipped to its purple side.
-  // Whole slot, so a delivered radiator keeps the side it deployed on (radSide)
+  // The card keeps its side (white or black) on the way to LEO. Whole slot, so a delivered radiator keeps the side it deployed on (radSide)
   // and nothing else silently drops on the way to LEO.
   player.leo.push({ ...slot, kind: slot.kind || 'patent', face: slot.face });
   player.opsRemaining -= 1;

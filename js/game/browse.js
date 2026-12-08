@@ -10685,6 +10685,8 @@ function humanizeOnlineOpError(code, detail) {
     no_thruster: 'No working engine to burn with - activate a thruster first. The ship can still COAST (a 0-burn hop along the transfer it is already on).',
     not_in_outpost: 'That card is not in the outpost.',
     not_black_side: 'Only a Black-Side (installed) card can be delivered.',
+    not_deliverable: 'Only a patent card can be delivered.',
+    delivery_m1: 'No Delivery with Module 1: Freighters haul cards.',
     insufficient_outpost_water: 'The outpost doesn\'t have enough water to pay the delivery cost.',
     already_colony: 'This site already has a colony.',
     no_crew: 'You need a Crew or Human Colonist here to found a colony.',
@@ -31316,20 +31318,21 @@ function showSitePopupFor(site) {
       });
     }
   }
-  // Delivery action (rulebook). Ship a Black-Side card from an outpost at your
+  // Delivery action (rulebook I9, "No Module 1": hidden when M1 is on). Ship a
+  // patent card on either side (house rule 2026-12-08) from an outpost at your
   // factory back to LEO. Cost: zones-from-Earth x2 (+1 if site number > 7)
   // water, paid from the outpost's tank. Costs the turn's operation. ONE
   // "Deliver..." button opens a picker listing every deliverable card.
   {
     const factory = getFactory(site.id);
-    if (iCanUseFactory(factory)) {
+    if (!isM1() && iCanUseFactory(factory)) {
       const cost = deliveryCost(site);
       const items = [];
       for (const op of Object.values(getOutposts())) {
         if (op.siteId !== site.id) continue;
         for (const c of (op.cards || [])) {
-          if (c.face !== 'secondary') continue;
           const card = PATENTS_BY_ID[c.id];
+          if (!card) continue;
           const afford = (Number(op.tank) || 0) >= cost;
           items.push({
             letter: op.letter, cardId: c.id, name: card ? card.name : c.id,
@@ -31346,7 +31349,7 @@ function showSitePopupFor(site) {
           variant: anyAfford ? 'rocket' : 'secondary',
           disabled: !anyAfford,
           title: anyAfford
-            ? `Pick a Black-Side card to ship to LEO (${cost} water from its outpost).`
+            ? `Ship a card to LEO (${cost} water from its outpost).`
             : `No outpost here has the ${cost} water to deliver.`,
           onClick: () => {
             if (!anyAfford) return;
