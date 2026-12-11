@@ -805,6 +805,8 @@ async function bootstrapOnlineGame() {
     resetChatList(document.getElementById('mp-chat-list'));
     resetChatList(document.getElementById('mp-auction-chat-list'));
     const chatChannel = 'lobby:' + _onlineLobbyId;
+    // Re-entering without a teardown must not leave the old listener behind.
+    if (_onlineChatOff) { try { _onlineChatOff(); } catch { /* ignore */ } _onlineChatOff = null; }
     ws.subscribe(chatChannel);
     const offChat = ws.on('chat', (msg) => {
       if (!_online || !msg || !msg.message) return;
@@ -8705,6 +8707,10 @@ function fillChatList(list) {
 
 function appendMpChat(msg, opts = {}) {
   if (!msg) return;
+  // One line per message: the same message can reach us twice (the live
+  // broadcast racing the history backfill, or a listener left over from an
+  // earlier entry into the room), and each carries a unique id.
+  if (msg.id != null && _chatLog.some((m) => m && m.id === msg.id)) return;
   _chatLog.push(msg);
   if (_chatLog.length > CHAT_LOG_CAP) _chatLog.splice(0, _chatLog.length - CHAT_LOG_CAP);
   // Fan the message out to every chat surface that's currently mounted:
