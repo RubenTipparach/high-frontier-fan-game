@@ -979,7 +979,7 @@ check('a LEO meeting trades LEO Stack cards (N3)', () => {
 // Player report 2026-12-11: the partner's Metallic Hydrogen sat aboard his
 // rocket parked at LEO, so it could not be asked for until his next turn's cargo
 // transfer to the LEO Stack. A rocket at LEO is at the LEO meeting too.
-check('a LEO meeting also trades cards aboard a rocket parked at LEO', () => {
+check('a LEO meeting trades cards aboard any stack parked at LEO', () => {
   const card = PATENTS.find((c) => c.type === 'thruster' && c.faces && c.faces.secondary);
   const setup = (rocketSite) => {
     const st = startedGame({ seats: 2 });
@@ -1003,7 +1003,23 @@ check('a LEO meeting also trades cards aboard a rocket parked at LEO', () => {
   assert(got && got.face === 'primary', `the card did not land in the receiver's LEO Stack on its face (${JSON.stringify(got)})`);
   const away = ask(setup('ceres'));
   assert(!away.ok && away.error === 'card_not_in_leo', `a card aboard a rocket away from LEO traded: ${away.ok ? 'accepted' : away.error}`);
-  return `${card.name} went from the LEO rocket to the LEO Stack; refused with the rocket at Ceres`;
+  // Any stack at LEO (user 2026-12-11): a Freighter and a Bernal parked there too.
+  for (const unit of ['freighter', 'bernal']) {
+    const u = setup('ceres');
+    u.B.rocket.stack = u.B.rocket.stack.filter((x) => x.id !== card.id);
+    const slot = { id: card.id, kind: 'patent', face: 'primary' };
+    if (unit === 'freighter') u.B.freighter = { cardId: 'fre_poodle_steam', face: 'primary', siteId: null, stack: [slot], tank: 0, wiring: {}, route: [] };
+    else u.B.bernals = [{ cardId: BERNALS[0].id, figure: 'kalpana', face: 'primary', anchored: false, siteId: null, stack: [slot], tank: 0, wiring: {}, route: [] }];
+    const uo = ask(u);
+    assert(uo.ok, `asking for a card aboard a ${unit} at LEO was refused: ${uo.error}`);
+    const ua = applyOperation(uo.state, { kind: 'TRADE_ACCEPT', version: uo.state.trade.version }, { profileId: u.B.profileId });
+    assert(ua.ok, `${unit}: accept refused: ${ua.error}`);
+    const B3 = ua.state.players.find((p) => p.profileId === u.B.profileId);
+    const left = unit === 'freighter' ? B3.freighter.stack : B3.bernals[0].stack;
+    assert(!left.some((x) => x.id === card.id), `the card is still aboard the ${unit}`);
+    assert(ua.state.players.find((p) => p.profileId === u.A.profileId).leo.some((x) => x.id === card.id), `${unit}: not in the receiver's LEO Stack`);
+  }
+  return `${card.name} went from the LEO rocket, Freighter and Bernal to the LEO Stack; refused with the rocket at Ceres`;
 });
 
 check('any two colocated units make a meeting place, not just rockets', () => {

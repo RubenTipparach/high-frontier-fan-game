@@ -18293,23 +18293,29 @@ const sideHasLeoContract = (giver, side) => (side.contractIds || []).some((id) =
 function sideHasLeoStack(side) {
   return (side.leoCardIds || []).length > 0;
 }
-// The slot a LEO meeting trades (N3): the giver's LEO Stack, or - since a rocket
-// parked at LEO is at LEO too, and cargo moves between the two for free - the
-// rocket's own stack while it sits at LEO (player report 2026-12-11: a card
-// aboard the LEO rocket could not be traded until the next turn's transfer).
-// Returns { arr, idx } or null.
-function rocketParkedAtLeo(owner) {
-  const s = owner.rocket && owner.rocket.siteId;
-  return s == null || s === leoSlug();
+// The slot a LEO meeting trades (N3): ANY stack the giver has at LEO - the LEO
+// Stack, or the rocket, Freighter, a Bernal or an outpost parked at LEO (user
+// 2026-12-11: "any combination of stacks in LEO is tradable"; a card aboard the
+// LEO rocket used to wait for the next turn's cargo transfer). Returns
+// { arr, idx, unit } (unit: the rocket / Freighter / Bernal it came off, if any)
+// or null.
+function atLeoSite(siteId) { return siteId == null || siteId === leoSlug(); }
+function leoTradeStacks(owner) {
+  const out = [{ arr: owner.leo || [], unit: null }];
+  const r = owner.rocket;
+  if (r && atLeoSite(r.siteId)) out.push({ arr: r.stack || [], unit: r });
+  const fr = owner.freighter;
+  if (fr && atLeoSite(fr.siteId)) out.push({ arr: fr.stack || [], unit: fr });
+  for (const bn of (owner.bernals || [])) if (bn && atLeoSite(bn.siteId)) out.push({ arr: bn.stack || [], unit: bn });
+  for (const o of Object.values(owner.outposts || {})) if (o && atLeoSite(o.siteId)) out.push({ arr: o.cards || [], unit: null });
+  return out;
 }
 function leoTradeSlot(owner, id) {
-  const leo = owner.leo || [];
-  let idx = leo.findIndex((s) => s && s.id === id);
-  if (idx >= 0) return { arr: leo, idx };
-  if (!rocketParkedAtLeo(owner)) return null;
-  const st = (owner.rocket && owner.rocket.stack) || [];
-  idx = st.findIndex((s) => s && s.id === id);
-  return idx >= 0 ? { arr: st, idx } : null;
+  for (const s of leoTradeStacks(owner)) {
+    const idx = s.arr.findIndex((x) => x && x.id === id);
+    if (idx >= 0) return { arr: s.arr, idx, unit: s.unit };
+  }
+  return null;
 }
 // Can this LEO Stack slot be handed over (N3)? Stack cards trade, but a Crew or
 // Colonist stays under its owner's control (N3d), and no Purple-Side (promoted)
@@ -18464,8 +18470,8 @@ function executeTradeSide(giver, receiver, side) {
     const at = leoTradeSlot(giver, id);
     if (at) {
       const [slot] = at.arr.splice(at.idx, 1);
-      if (at.arr === giver.rocket.stack && giver.rocket.activeThrusterId === id) giver.rocket.activeThrusterId = null;
-      if (at.arr === giver.rocket.stack && giver.rocket.activeProspectorId === id) giver.rocket.activeProspectorId = null;
+      if (at.unit && at.unit.activeThrusterId === id) at.unit.activeThrusterId = null;
+      if (at.unit && at.unit.activeProspectorId === id) at.unit.activeProspectorId = null;
       receiver.leo = Array.isArray(receiver.leo) ? receiver.leo : [];
       receiver.leo.push(slot);
     }

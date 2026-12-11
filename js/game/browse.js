@@ -3066,14 +3066,19 @@ function buildTradeColumn(title, owner, context, opts = {}) {
   // LEO Stack cards (N3): every player's LEO Stack sits at LEO, so a LEO meeting
   // puts them on the table, the way a site meeting puts the cargo aboard there.
   // Crew stay with their owner (N3d) and no Purple-Side card trades.
-  // A rocket parked at LEO is at the meeting too, so its cards join the list.
-  const rocketAtLeoMeeting = owner.rocket && (owner.rocket.siteId == null
-    || (_onlineMaps && toPlannerId(_onlineMaps, owner.rocket.siteId) === leoPlannerId()));
+  // Every stack the owner has at LEO is at the meeting: the LEO Stack plus the
+  // rocket, Freighter, Bernals and outposts parked there (mirror of the
+  // engine's leoTradeStacks).
+  const atLeo = (s) => s == null || (_onlineMaps && toPlannerId(_onlineMaps, s) === leoPlannerId());
+  const leoSlots = [...(owner.leo || [])];
+  if (owner.rocket && atLeo(owner.rocket.siteId)) leoSlots.push(...(owner.rocket.stack || []));
+  if (owner.freighter && atLeo(owner.freighter.siteId)) leoSlots.push(...(owner.freighter.stack || []));
+  for (const bn of (owner.bernals || [])) if (bn && atLeo(bn.siteId)) leoSlots.push(...(bn.stack || []));
+  for (const o of Object.values(owner.outposts || {})) if (o && atLeo(o.siteId)) leoSlots.push(...(o.cards || []));
   const leoChecks = atSite ? []
-    : cardGroup('LEO Stack',
-      (owner.leo || []).concat(rocketAtLeoMeeting ? ((owner.rocket && owner.rocket.stack) || []) : [])
-        .filter(leoSlotTradeable).map((s) => s.id),
-      'No tradeable cards in the LEO Stack.');
+    : cardGroup('At LEO',
+      leoSlots.filter(leoSlotTradeable).map((s) => s.id),
+      'No tradeable cards at LEO.');
   // M4 contracts (4B2g): unfulfilled, not in default, in the hand (anywhere) or
   // on the LEO Stack (a LEO meeting). Its timepiece and late-fee aquas go along.
   const contractChecks = [];
