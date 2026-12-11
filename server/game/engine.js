@@ -18310,6 +18310,47 @@ function leoTradeStacks(owner) {
   for (const o of Object.values(owner.outposts || {})) if (o && atLeoSite(o.siteId)) out.push({ arr: o.cards || [], unit: null });
   return out;
 }
+// The stacks a player has at a SITE meeting (user 2026-12-11: "any card
+// colocated can be traded"): the rocket, the Freighter, Bernals and outposts
+// standing on that space. Cargo used to come off (and go onto) the ROCKET only.
+function siteTradeStacks(owner, siteId) {
+  const here = (s) => s != null && String(s) === String(siteId);
+  const out = [];
+  if (owner.rocket && here(owner.rocket.siteId)) out.push({ arr: owner.rocket.stack || [], unit: owner.rocket, kind: 'rocket' });
+  for (const o of Object.values(owner.outposts || {})) if (o && here(o.siteId)) out.push({ arr: o.cards = o.cards || [], unit: null, kind: 'outpost' });
+  for (const bn of (owner.bernals || [])) if (bn && here(bn.siteId)) out.push({ arr: bn.stack = bn.stack || [], unit: bn, kind: 'bernal' });
+  if (owner.freighter && here(owner.freighter.siteId)) out.push({ arr: owner.freighter.stack = owner.freighter.stack || [], unit: owner.freighter, kind: 'freighter' });
+  return out;
+}
+function siteTradeSlot(owner, siteId, id) {
+  for (const s of siteTradeStacks(owner, siteId)) {
+    const idx = s.arr.findIndex((x) => x && x.id === id);
+    if (idx >= 0) return { ...s, idx };
+  }
+  return null;
+}
+// Where the receiver's traded cargo lands at a site meeting: their rocket there,
+// else an outpost, a Bernal, then the Freighter (which keeps its load limit and
+// Factory Loading Only rule, 1B), and last a NEW outpost on the space when an
+// outpost slot is free (user 2026-12-11: created automatically). With
+// `create` false this only answers whether there is somewhere to land; with it
+// true a new outpost is really opened. Returns the stack entry, or null.
+function siteTradeDest(state, receiver, siteId, incomingMass = 0, create = false) {
+  for (const s of siteTradeStacks(receiver, siteId)) {
+    if (s.kind !== 'freighter') return s;
+    if (freighterFactoryOnly(receiver) && !factoryLoadingSite(state, siteId)) continue;
+    const aboard = s.arr.reduce((m, x) => m + slotMass(x), 0);
+    if (aboard + incomingMass > freighterLoadLimit(receiver)) continue;
+    return s;
+  }
+  const taken = new Set(Object.keys(receiver.outposts || {}));
+  const letter = OUTPOST_LETTERS.find((l) => !taken.has(l));
+  if (!letter) return null;
+  if (!create) return { arr: [], unit: null, kind: 'newOutpost' };
+  receiver.outposts = receiver.outposts || {};
+  const o = receiver.outposts[letter] = { letter, siteId, cards: [], tank: 0 };
+  return { arr: o.cards, unit: null, kind: 'outpost', created: letter };
+}
 function leoTradeSlot(owner, id) {
   for (const s of leoTradeStacks(owner)) {
     const idx = s.arr.findIndex((x) => x && x.id === id);
@@ -18362,13 +18403,14 @@ function spendableAqua(state, player) {
 // Validate that `owner` can currently deliver everything in `side`. Returns an
 // error key, or null when the side is satisfiable. Re-run at accept time, since
 // the board may have moved since the offer was made.
-function validateTradeSide(state, owner, side) {
+function validateTradeSide(state, owner, side, location = null) {
   if (spendableAqua(state, owner) < side.aqua) return 'insufficient_aqua';
   for (const id of side.handCardIds) {
     if (!(owner.hand || []).includes(id)) return 'card_not_in_hand';
   }
   for (const id of side.cargoCardIds) {
-    if (!(owner.rocket.stack || []).some((s) => s.id === id)) return 'card_not_aboard';
+    const at = (location && location !== 'leo') ? siteTradeSlot(owner, location, id) : null;
+    if (!at && !(owner.rocket.stack || []).some((s) => s.id === id)) return 'card_not_aboard';
   }
   for (const id of (side.leoCardIds || [])) {
     const at = leoTradeSlot(owner, id);
@@ -18407,7 +18449,15 @@ function validateTradeSide(state, owner, side) {
 // auction limit of 4. That limit still gates auctions, so an over-full hand
 // just can't start / join one until it's reduced. Water still needs tank room;
 // in-space cargo lands in the rocket and is unbounded.
-function validateTradeReceipt(receiver, side, giver = null) {
+function validateTradeReceipt(receiver, side, giver = null, state = null, location = null) {
+  // Colocated cargo needs one of the receiver's stacks at the meeting to land on.
+  if (side.cargoCardIds.length && state && location && location !== 'leo') {
+    const mass = side.cargoCardIds.reduce((m, id) => {
+      const at = giver ? siteTradeSlot(giver, location, id) : null;
+      return m + (at ? slotMass(at.arr[at.idx]) : 0);
+    }, 0);
+    if (!siteTradeDest(state, receiver, location, mass)) return 'no_stack_to_receive';
+  }
   // 4B2g: the receiver's timepiece replaces the giver's on a contract that has
   // one, so it must be free (and only one such contract per deal).
   if (giver) {
@@ -18441,7 +18491,7 @@ function reconcileRocketAfterTrade(player) {
 }
 
 // Move one side's items from `giver` to `receiver`. Mutates both players.
-function executeTradeSide(giver, receiver, side) {
+function executeTradeSide(giver, receiver, side, state = null, location = null) {
   if (side.isovault) {
     giver.isovault = Math.max(0, (giver.isovault | 0) - side.isovault);
     receiver.isovault = Math.max(0, receiver.isovault | 0) + side.isovault;
@@ -18461,6 +18511,16 @@ function executeTradeSide(giver, receiver, side) {
     if (i >= 0) { giver.hand.splice(i, 1); receiver.hand.push(id); }
   }
   for (const id of side.cargoCardIds) {
+    const site = location && location !== 'leo' ? location : null;
+    const at = site ? siteTradeSlot(giver, site, id) : null;
+    if (at) {
+      const [slot] = at.arr.splice(at.idx, 1);
+      if (at.unit && at.unit.activeThrusterId === id) at.unit.activeThrusterId = null;
+      if (at.unit && at.unit.activeProspectorId === id) at.unit.activeProspectorId = null;
+      const dest = siteTradeDest(state, receiver, site, slotMass(slot), true);
+      (dest ? dest.arr : receiver.rocket.stack).push(slot);
+      continue;
+    }
     const i = giver.rocket.stack.findIndex((s) => s.id === id);
     if (i >= 0) { const [slot] = giver.rocket.stack.splice(i, 1); receiver.rocket.stack.push(slot); }
   }
@@ -18605,7 +18665,8 @@ function applyTradeOffer(state, op, ctx) {
 
   // Light pre-validation so a malformed offer is rejected up front; accept
   // re-validates against the live board.
-  let err = validateTradeSide(state, initiator, give) || validateTradeSide(state, partner, receive);
+  let err = validateTradeSide(state, initiator, give, location) || validateTradeSide(state, partner, receive, location)
+    || validateTradeReceipt(partner, give, initiator, state, location) || validateTradeReceipt(initiator, receive, partner, state, location);
   if (err) return fail(err);
 
   state.trade = {
@@ -18644,7 +18705,8 @@ function applyTradeCounter(state, op, ctx) {
   const meet = tradeMeetingError(state, initiator, partner, give, receive);
   if (meet.error) return fail(meet.error);
   const location = meet.location;
-  let err = validateTradeSide(state, initiator, give) || validateTradeSide(state, partner, receive);
+  let err = validateTradeSide(state, initiator, give, location) || validateTradeSide(state, partner, receive, location)
+    || validateTradeReceipt(partner, give, initiator, state, location) || validateTradeReceipt(initiator, receive, partner, state, location);
   if (err) return fail(err);
 
   t.give = give; t.receive = receive; t.location = location;
@@ -18677,8 +18739,8 @@ function applyTradeAccept(state, op, ctx) {
   const needsColo = sideHasInSpace(t.give) || sideHasInSpace(t.receive)
     || tradeCrossesSpecies(state, initiator, partner);
   if (needsColo && sharedUnitLocation(initiator, partner) !== t.location) return fail('not_colocated');
-  let err = validateTradeSide(state, initiator, t.give) || validateTradeSide(state, partner, t.receive)
-    || validateTradeReceipt(partner, t.give, initiator) || validateTradeReceipt(initiator, t.receive, partner);
+  let err = validateTradeSide(state, initiator, t.give, t.location) || validateTradeSide(state, partner, t.receive, t.location)
+    || validateTradeReceipt(partner, t.give, initiator, state, t.location) || validateTradeReceipt(initiator, t.receive, partner, state, t.location);
   if (err) return fail(err);
   // A Partner Enterprise request (4B8): the owner's acceptance seats the
   // fundraiser's delegate on the contract. Re-checked against the live board.
@@ -18693,8 +18755,8 @@ function applyTradeAccept(state, op, ctx) {
   }
 
   // Atomic swap. Both sides resolved off the same pre-swap balances above.
-  executeTradeSide(initiator, partner, t.give);
-  executeTradeSide(partner, initiator, t.receive);
+  executeTradeSide(initiator, partner, t.give, state, t.location);
+  executeTradeSide(partner, initiator, t.receive, state, t.location);
   // Luna Treaty access rides the deal: whichever side the first player put it on
   // grants the OTHER party permission to prospect Luna, sealed with the swap.
   if (t.give.lunaGrant) grantLunaAccess(state, partner.profileId);

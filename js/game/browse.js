@@ -3058,10 +3058,20 @@ function buildTradeColumn(title, owner, context, opts = {}) {
   };
   const handChecks = cardGroup('Hand patents',
     (owner.hand || []).filter((id) => PATENTS_BY_ID[id]), 'No hand patents.');
+  // Every card the owner has on the meeting space: the rocket, outposts,
+  // Bernals and the Freighter there (mirror of the engine's siteTradeStacks).
+  const here = (s) => s != null && String(s) === String(context.siteId);
+  const siteSlots = [];
+  if (atSite) {
+    if (owner.rocket && here(owner.rocket.siteId)) siteSlots.push(...(owner.rocket.stack || []));
+    for (const o of Object.values(owner.outposts || {})) if (o && here(o.siteId)) siteSlots.push(...(o.cards || []));
+    for (const bn of (owner.bernals || [])) if (bn && here(bn.siteId)) siteSlots.push(...(bn.stack || []));
+    if (owner.freighter && here(owner.freighter.siteId)) siteSlots.push(...(owner.freighter.stack || []));
+  }
   const cargoChecks = atSite
-    ? cardGroup('Cargo aboard',
-      ((owner.rocket && owner.rocket.stack) || []).filter((s) => s && PATENTS_BY_ID[s.id]).map((s) => s.id),
-      'No cargo aboard.')
+    ? cardGroup('Cargo here',
+      siteSlots.filter((s) => s && PATENTS_BY_ID[s.id]).map((s) => s.id),
+      'No cargo here.')
     : [];
   // LEO Stack cards (N3): every player's LEO Stack sits at LEO, so a LEO meeting
   // puts them on the table, the way a site meeting puts the cargo aboard there.
@@ -3235,7 +3245,7 @@ function openTradeBuilder(opts = {}) {
     const msel = document.createElement('select');
     const homeLabel = homeLabelForSpecies(me && me.species);
     let opts2 = homeOpen
-      ? `<option value="leo"${place === 'leo' ? ' selected' : ''}>${homeLabel} · bank, hand & LEO Stack</option>` : '';
+      ? `<option value="leo"${place === 'leo' ? ' selected' : ''}>${homeLabel} · bank, hand & stacks there</option>` : '';
     if (sharedSite) {
       opts2 += `<option value="${sharedSite}"${place === sharedSite ? ' selected' : ''}>${onlineSiteLabel(sharedSite)} · colocated</option>`;
     }
@@ -10800,7 +10810,8 @@ function humanizeOnlineOpError(code, detail) {
     trade_stale: 'The terms changed - review the new offer before accepting.',
     fuel_needs_site: 'Fuel and cargo trade only when both ships are parked together at a site. At LEO, trade aqua instead.',
     species_needs_meeting: 'Earthlings and Sirens deal only face to face. Bring a unit to a space they are standing in - nothing crosses between the two peoples at a distance, not even a hand patent or a coin.',
-    card_not_aboard: 'That card is no longer aboard the rocket.',
+    card_not_aboard: 'That card is no longer at the meeting place.',
+    no_stack_to_receive: 'No stack there can take the cards, and every outpost slot is in use.',
     card_not_in_leo: 'That card is no longer in the LEO Stack.',
     card_not_tradeable: 'Crew and Colonists stay with their owner - they cannot be traded.',
     purple_no_trade: 'A Purple-Side (promoted) card cannot be traded.',

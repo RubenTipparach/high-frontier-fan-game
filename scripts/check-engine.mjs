@@ -1022,6 +1022,56 @@ check('a LEO meeting trades cards aboard any stack parked at LEO', () => {
   return `${card.name} went from the LEO rocket, Freighter and Bernal to the LEO Stack; refused with the rocket at Ceres`;
 });
 
+// User 2026-12-11: "any card colocated can be traded" - off any of the giver's
+// stacks on the meeting space, onto the receiver's (rocket, outpost, Bernal,
+// Freighter), and when none of theirs can take it a new outpost opens there if
+// a slot is free.
+check('a site meeting trades any colocated card, opening an outpost when needed', () => {
+  const card = PATENTS.find((c) => c.type === 'thruster' && c.faces && c.faces.secondary);
+  const SITE = 'ceres';
+  const build = () => {
+    const st = startedGame({ seats: 2 });
+    st.activeIndex = 0;
+    const [A, B] = st.players;
+    A.aqua = 10;
+    A.rocket.siteId = 'vesta'; B.rocket.siteId = 'hygiea';
+    return { st, A, B };
+  };
+  const deal = (g) => {
+    const o = applyOperation(g.st, { kind: 'TRADE_OFFER', partnerId: g.B.profileId,
+      give: { aqua: 1 }, receive: { cargoCardIds: [card.id] } }, { profileId: g.A.profileId });
+    if (!o.ok) return o;
+    assert(o.state.trade.location === SITE, `met at ${o.state.trade.location}`);
+    return applyOperation(o.state, { kind: 'TRADE_ACCEPT', version: o.state.trade.version }, { profileId: g.B.profileId });
+  };
+  const slot = () => ({ id: card.id, kind: 'patent', face: 'primary' });
+  const pl = (st, id) => st.players.find((p) => p.profileId === id);
+  // Off the giver's Bernal onto the receiver's outpost there.
+  let g = build();
+  g.B.bernals = [{ cardId: BERNALS[0].id, figure: 'kalpana', face: 'primary', anchored: false, siteId: SITE, stack: [slot()], tank: 0, wiring: {}, route: [] }];
+  g.A.outposts = { A: { letter: 'A', siteId: SITE, cards: [], tank: 0 } };
+  let r = deal(g);
+  assert(r.ok, `Bernal to outpost: ${r.error}`);
+  assert(pl(r.state, g.A.profileId).outposts.A.cards.some((x) => x.id === card.id), 'not on the receiver\'s outpost');
+  assert(!pl(r.state, g.B.profileId).bernals[0].stack.some((x) => x.id === card.id), 'still on the giver\'s Bernal');
+  // Off the giver's outpost; the receiver has only a full Freighter there, so a new outpost opens.
+  g = build();
+  g.B.outposts = { A: { letter: 'A', siteId: SITE, cards: [slot()], tank: 0 } };
+  g.A.freighter = { cardId: 'fre_poodle_steam', face: 'primary', siteId: SITE, stack: [], tank: 0, wiring: {}, route: [] };
+  r = deal(g);
+  assert(r.ok, `outpost to a new outpost: ${r.error}`);
+  const made = Object.values(pl(r.state, g.A.profileId).outposts || {}).find((o) => o.siteId === SITE);
+  assert(made && made.cards.some((x) => x.id === card.id), `no new outpost with the card (${JSON.stringify(pl(r.state, g.A.profileId).outposts)})`);
+  // Every outpost slot taken: refused.
+  g = build();
+  g.B.outposts = { A: { letter: 'A', siteId: SITE, cards: [slot()], tank: 0 } };
+  g.A.freighter = { cardId: 'fre_poodle_steam', face: 'primary', siteId: SITE, stack: [], tank: 0, wiring: {}, route: [] };
+  g.A.outposts = Object.fromEntries(['A', 'B', 'C', 'D'].map((l) => [l, { letter: l, siteId: 'pallas', cards: [], tank: 0 }]));
+  r = deal(g);
+  assert(!r.ok && r.error === 'no_stack_to_receive', `no slot left: ${r.ok ? 'traded' : r.error}`);
+  return 'Bernal to outpost; outpost to a new outpost past a Factory-Loading-Only Freighter; refused with no slot';
+});
+
 check('any two colocated units make a meeting place, not just rockets', () => {
   const SITE = 'ceres';
   const ELSEWHERE = 'vesta';
