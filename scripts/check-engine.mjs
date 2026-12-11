@@ -1095,7 +1095,19 @@ check('an empty fuelled rocket re-forms between LEO and the Home Bernal', () => 
   assert(R.siteId == null && R.tank === 3 && R.stack.some((x) => x.id === card.id), `rocket ${JSON.stringify({ site: R.siteId, tank: R.tank })}`);
   const far = send(build('ceres'));
   assert(!far.ok && far.error === 'rocket_fuel_locked', `fuel out at Ceres still locks: ${far.ok ? 'formed' : far.error}`);
-  return 'formed at LEO with 3 fuel; still locked out at Ceres';
+  // The other way: the empty rocket sits at LEO, the card comes off the Home
+  // Bernal, with fuel and without.
+  for (const tank of [3, 0]) {
+    const h = build(null);
+    h.me.rocket.tank = tank;
+    h.me.bernals[0].stack = [{ id: card.id, kind: 'patent', face: 'primary' }];
+    h.me.leo = [];
+    const rb = applyOperation(h.st, { kind: 'TRANSFER', from: 'bernal0', to: 'rocket', cardIds: [card.id] }, { profileId: h.me.profileId });
+    assert(rb.ok, `forming at the Home Bernal from LEO (tank ${tank}): ${rb.error}`);
+    const RB = rb.state.players.find((p) => p.profileId === h.me.profileId).rocket;
+    assert(RB.siteId === 'burn-9b26i' && RB.stack.some((x) => x.id === card.id), `rocket at ${RB.siteId}`);
+  }
+  return 'formed at LEO from the Bernal and at the Bernal from LEO, with and without fuel; still locked out at Ceres';
 });
 
 check('any two colocated units make a meeting place, not just rockets', () => {
