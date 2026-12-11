@@ -12313,7 +12313,13 @@ function getColocatedDestinations(sourceId) {
     // teleport the fuel, so the server rejects it (rocket_fuel_locked). Suppress
     // the "form anywhere" offer while fuel remains; a colocated source still
     // shows Rocket via the (rs && colo) branch, and dumping the fuel frees it.
-    const fueledLock = rocketEmpty && getTankWater() >= 1;
+    // Between two places the Aqua Bank reaches (the home stack and an anchored
+    // Home Bernal) the fuel is bank water, so the rocket may re-form at either
+    // (mirror of the engine's bankAt).
+    const bankAt = (sid) => sid != null && (sid === getHomeStackSiteId()
+      || getMyBernals().some((bn, i) => isHomeBernalUnit(bn) && getStackSiteId(`bernal${i}`) === sid));
+    const fueledLock = rocketEmpty && getTankWater() >= 1
+      && !(rs && bankAt(rs.id) && bankAt(sourceSite));
     // The home stack forms a rocket the same way an outpost or Bernal does. It
     // used to be left out because an Earthling's empty rocket already sits at
     // LEO, so the colocation branch above always caught it - but a Siren whose

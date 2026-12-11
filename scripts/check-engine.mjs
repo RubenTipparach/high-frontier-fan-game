@@ -1072,6 +1072,32 @@ check('a site meeting trades any colocated card, opening an outpost when needed'
   return 'Bernal to outpost; outpost to a new outpost past a Factory-Loading-Only Freighter; refused with no slot';
 });
 
+// User 2026-12-11: with a Home Bernal anchored, the empty rocket still holding
+// fuel at the Bernal could not form at LEO (rocket_fuel_locked). LEO and your
+// Home Bernal both reach the Aqua Bank, so the fuel is bank water at either and
+// the rocket may form at whichever one the cards come from.
+check('an empty fuelled rocket re-forms between LEO and the Home Bernal', () => {
+  const card = PATENTS.find((c) => c.type === 'radiator');
+  const build = (rocketSite) => {
+    const st = startedGame({ seats: 1, m0: true, m1: true, m2: true });
+    const me = st.players[st.activeIndex];
+    me.bernals = [{ cardId: BERNALS[0].id, figure: 'kalpana', face: 'primary', anchored: true, home: true,
+      siteId: 'burn-9b26i', stack: [], tank: 0, wiring: {}, route: [] }];
+    me.rocket.stack = []; me.rocket.tank = 3; me.rocket.siteId = rocketSite;
+    me.leo = [{ id: card.id, kind: 'patent', face: 'primary' }];
+    return { st, me };
+  };
+  const send = ({ st, me }) => applyOperation(st, { kind: 'TRANSFER', from: 'leo', to: 'rocket', cardIds: [card.id] }, { profileId: me.profileId });
+  const g = build('burn-9b26i');
+  const r = send(g);
+  assert(r.ok, `forming at LEO from the Home Bernal: ${r.error}`);
+  const R = r.state.players.find((p) => p.profileId === g.me.profileId).rocket;
+  assert(R.siteId == null && R.tank === 3 && R.stack.some((x) => x.id === card.id), `rocket ${JSON.stringify({ site: R.siteId, tank: R.tank })}`);
+  const far = send(build('ceres'));
+  assert(!far.ok && far.error === 'rocket_fuel_locked', `fuel out at Ceres still locks: ${far.ok ? 'formed' : far.error}`);
+  return 'formed at LEO with 3 fuel; still locked out at Ceres';
+});
+
 check('any two colocated units make a meeting place, not just rockets', () => {
   const SITE = 'ceres';
   const ELSEWHERE = 'vesta';

@@ -8879,8 +8879,15 @@ function applyTransfer(state, op, player) {
       // forming the rocket at a new site would teleport the fuel. Dump or
       // transfer the fuel out first, then the rocket can re-form anywhere.
       const rSite = player.rocket.siteId == null ? null : player.rocket.siteId;
+      // Between two places the Aqua Bank reaches (your home - LEO, or Cordelia
+      // for a Siren - and your anchored Home Bernals) the fuel is bank water, so
+      // the empty rocket may re-form at either (user 2026-12-11: pick LEO or the
+      // Home Bernal for the new rocket).
+      const bankAt = (s) => s === homeStackSite(player) || (s === leoSlug() && homeStackSite(player) == null)
+        || siteIsRefuelDepot(player, s);
       if (rSite !== otherSite && !elevatorColocated(state, rSite, otherSite)) {
-        return fail('rocket_fuel_locked');
+        if (!(bankAt(rSite) && bankAt(otherSite))) return fail('rocket_fuel_locked');
+        player.rocket.siteId = otherSite;
       }
       // colocated: the rocket re-forms in place, siteId unchanged (no teleport).
     } else {
