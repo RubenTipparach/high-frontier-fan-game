@@ -1,6 +1,6 @@
 // Delivery picker modal. Replaces the old one-button-per-card delivery list in
 // the site popup with a single "Deliver..." action that opens this chooser:
-// pick one Black-Side card to ship from an outpost back to LEO, then commit.
+// pick one card (either side) to ship from an outpost back to LEO, then commit.
 // Modeled on openColonizePicker (colonize.js) and reuses its modal CSS classes.
 //
 //   openDeliveryPicker({ siteName, items, onCommit })
@@ -52,7 +52,7 @@ export function openDeliveryPicker({ siteName, items, onCommit }) {
       <div class="colonize-head"><h3>📦 Deliver from ${escapeHtml(siteName)}</h3></div>
       <div class="colonize-body">
         <div class="colonize-note">
-          Pick a Black-Side card to ship to LEO. The cost is paid in water from its
+          Pick a card to ship to LEO. The cost is paid in water from its
           outpost, and delivery spends this turn's operation.
         </div>
         <div class="colonize-crews">${rows}</div>

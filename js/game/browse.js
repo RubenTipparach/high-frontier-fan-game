@@ -3058,18 +3058,37 @@ function buildTradeColumn(title, owner, context, opts = {}) {
   };
   const handChecks = cardGroup('Hand patents',
     (owner.hand || []).filter((id) => PATENTS_BY_ID[id]), 'No hand patents.');
+  // Every card the owner has on the meeting space: the rocket, outposts,
+  // Bernals and the Freighter there (mirror of the engine's siteTradeStacks).
+  const here = (s) => s != null && String(s) === String(context.siteId);
+  const siteSlots = [];
+  if (atSite) {
+    if (owner.rocket && here(owner.rocket.siteId)) siteSlots.push(...(owner.rocket.stack || []));
+    for (const o of Object.values(owner.outposts || {})) if (o && here(o.siteId)) siteSlots.push(...(o.cards || []));
+    for (const bn of (owner.bernals || [])) if (bn && here(bn.siteId)) siteSlots.push(...(bn.stack || []));
+    if (owner.freighter && here(owner.freighter.siteId)) siteSlots.push(...(owner.freighter.stack || []));
+  }
   const cargoChecks = atSite
-    ? cardGroup('Cargo aboard',
-      ((owner.rocket && owner.rocket.stack) || []).filter((s) => s && PATENTS_BY_ID[s.id]).map((s) => s.id),
-      'No cargo aboard.')
+    ? cardGroup('Cargo here',
+      siteSlots.filter((s) => s && PATENTS_BY_ID[s.id]).map((s) => s.id),
+      'No cargo here.')
     : [];
   // LEO Stack cards (N3): every player's LEO Stack sits at LEO, so a LEO meeting
   // puts them on the table, the way a site meeting puts the cargo aboard there.
   // Crew stay with their owner (N3d) and no Purple-Side card trades.
+  // Every stack the owner has at LEO is at the meeting: the LEO Stack plus the
+  // rocket, Freighter, Bernals and outposts parked there (mirror of the
+  // engine's leoTradeStacks).
+  const atLeo = (s) => s == null || (_onlineMaps && toPlannerId(_onlineMaps, s) === leoPlannerId());
+  const leoSlots = [...(owner.leo || [])];
+  if (owner.rocket && atLeo(owner.rocket.siteId)) leoSlots.push(...(owner.rocket.stack || []));
+  if (owner.freighter && atLeo(owner.freighter.siteId)) leoSlots.push(...(owner.freighter.stack || []));
+  for (const bn of (owner.bernals || [])) if (bn && atLeo(bn.siteId)) leoSlots.push(...(bn.stack || []));
+  for (const o of Object.values(owner.outposts || {})) if (o && atLeo(o.siteId)) leoSlots.push(...(o.cards || []));
   const leoChecks = atSite ? []
-    : cardGroup('LEO Stack',
-      (owner.leo || []).filter(leoSlotTradeable).map((s) => s.id),
-      'No tradeable cards in the LEO Stack.');
+    : cardGroup('At LEO',
+      leoSlots.filter(leoSlotTradeable).map((s) => s.id),
+      'No tradeable cards at LEO.');
   // M4 contracts (4B2g): unfulfilled, not in default, in the hand (anywhere) or
   // on the LEO Stack (a LEO meeting). Its timepiece and late-fee aquas go along.
   const contractChecks = [];
@@ -3226,7 +3245,7 @@ function openTradeBuilder(opts = {}) {
     const msel = document.createElement('select');
     const homeLabel = homeLabelForSpecies(me && me.species);
     let opts2 = homeOpen
-      ? `<option value="leo"${place === 'leo' ? ' selected' : ''}>${homeLabel} · bank, hand & LEO Stack</option>` : '';
+      ? `<option value="leo"${place === 'leo' ? ' selected' : ''}>${homeLabel} · bank, hand & stacks there</option>` : '';
     if (sharedSite) {
       opts2 += `<option value="${sharedSite}"${place === sharedSite ? ' selected' : ''}>${onlineSiteLabel(sharedSite)} · colocated</option>`;
     }
@@ -10565,7 +10584,7 @@ function humanizeOnlineOpError(code, detail) {
     already_have_freighter: 'You already have a Freighter in play.',
     no_freighter: 'You have no Freighter in play.',
     load_limit: 'The Freighter is at its cargo load limit.',
-    factory_only: 'This Freighter can only take on cargo while parked at a Factory.',
+    factory_only: 'This Freighter can only take on cargo at a Factory, or at an Anchored Bernal outside its Home Orbit.',
     freighter_one_burn: 'The Freighter can only move one burn space per turn.',
     freighter_over_thrust: 'That route needs more burns than the Freighter can spend this turn (1 base, +1 with Powersat, plus any card-ability bonus for its current site).',
     not_promoted: 'Promote the Freighter first (flip it to its Purple-Side).',
@@ -10685,6 +10704,8 @@ function humanizeOnlineOpError(code, detail) {
     no_thruster: 'No working engine to burn with - activate a thruster first. The ship can still COAST (a 0-burn hop along the transfer it is already on).',
     not_in_outpost: 'That card is not in the outpost.',
     not_black_side: 'Only a Black-Side (installed) card can be delivered.',
+    not_deliverable: 'Only a patent card can be delivered.',
+    delivery_m1: 'No Delivery with Module 1: Freighters haul cards.',
     insufficient_outpost_water: 'The outpost doesn\'t have enough water to pay the delivery cost.',
     already_colony: 'This site already has a colony.',
     no_crew: 'You need a Crew or Human Colonist here to found a colony.',
@@ -10789,7 +10810,8 @@ function humanizeOnlineOpError(code, detail) {
     trade_stale: 'The terms changed - review the new offer before accepting.',
     fuel_needs_site: 'Fuel and cargo trade only when both ships are parked together at a site. At LEO, trade aqua instead.',
     species_needs_meeting: 'Earthlings and Sirens deal only face to face. Bring a unit to a space they are standing in - nothing crosses between the two peoples at a distance, not even a hand patent or a coin.',
-    card_not_aboard: 'That card is no longer aboard the rocket.',
+    card_not_aboard: 'That card is no longer at the meeting place.',
+    no_stack_to_receive: 'No stack there can take the cards, and every outpost slot is in use.',
     card_not_in_leo: 'That card is no longer in the LEO Stack.',
     card_not_tradeable: 'Crew and Colonists stay with their owner - they cannot be traded.',
     purple_no_trade: 'A Purple-Side (promoted) card cannot be traded.',
@@ -12291,7 +12313,13 @@ function getColocatedDestinations(sourceId) {
     // teleport the fuel, so the server rejects it (rocket_fuel_locked). Suppress
     // the "form anywhere" offer while fuel remains; a colocated source still
     // shows Rocket via the (rs && colo) branch, and dumping the fuel frees it.
-    const fueledLock = rocketEmpty && getTankWater() >= 1;
+    // Between two places the Aqua Bank reaches (the home stack and an anchored
+    // Home Bernal) the fuel is bank water, so the rocket may re-form at either
+    // (mirror of the engine's bankAt).
+    const bankAt = (sid) => sid != null && (sid === getHomeStackSiteId()
+      || getMyBernals().some((bn, i) => isHomeBernalUnit(bn) && getStackSiteId(`bernal${i}`) === sid));
+    const fueledLock = rocketEmpty && getTankWater() >= 1
+      && !(rs && bankAt(rs.id) && bankAt(sourceSite));
     // The home stack forms a rocket the same way an outpost or Bernal does. It
     // used to be left out because an Earthling's empty rocket already sits at
     // LEO, so the colocation branch above always caught it - but a Siren whose
@@ -12962,7 +12990,9 @@ function freighterLoadInfo() {
   const aboard = (fr.stack || []).reduce((m, s) => m + cargoSlotMass(s), 0);
   const factoryOnly = fd.factoryOnly != null ? !!fd.factoryOnly : !!(card && card.factoryOnly);
   const facs = (_onlineSnapshot && _onlineSnapshot.factories) || {};
-  const atFactory = !!(fr.siteId && facs[fr.siteId]);
+  // 1B3b: a Factory, or (Module 2) any Anchored Bernal not in its Home Orbit.
+  const atFactory = !!(fr.siteId && (facs[fr.siteId] || (isM2() && ((_onlineSnapshot && _onlineSnapshot.players) || [])
+    .some((p) => (p.bernals || []).some((bn) => bn && bn.anchored && String(bn.siteId) === String(fr.siteId) && !isHomeBernalUnit(bn))))));
   return { card, face, limit, aboard, room: Math.max(0, limit - aboard), factoryOnly, atFactory };
 }
 // Reason (string) a freighter cannot take on `mass` more cargo mass right now,
@@ -12972,7 +13002,7 @@ function freighterTransferBlock(mass, vehicleCargo = false) {
   const info = freighterLoadInfo();
   if (!info) return null;
   if (info.factoryOnly && !info.atFactory) {
-    return 'That freighter can only take on cargo while parked at a Factory.'
+    return 'That freighter can only take on cargo at a Factory' + (isM2() ? ' or an Anchored Bernal outside its Home Orbit.' : '.')
       + (vehicleCargo ? ' A spare Freighter card rides as cargo like anything else -'
         + ' to fly it instead, stow the Freighter you already have out.' : '');
   }
@@ -13036,9 +13066,9 @@ function getMyBernals() {
   return (me && Array.isArray(me.bernals)) ? me.bernals : [];
 }
 // Net-thrust bonus my anchored Solar Cell Bernal grants my solar spacecraft
-// (+1 anchored / +2 promoted). Mirror of the server (solarCellThrustBonus).
+// (+1 as my Home Bernal / +2 promoted, anchored anywhere). Mirror of the server (solarCellThrustBonus).
 function mySolarCellThrustBonus() {
-  try { return solarCellThrustBonus(getMyBernals()); } catch { return 0; }
+  try { return solarCellThrustBonus(getMyBernals(), isHomeBernalUnit); } catch { return 0; }
 }
 // The letter of my outpost at a server site slug, or null. Used to target
 // isotope-card production (produced into that outpost).
@@ -13077,6 +13107,8 @@ function iOwnGwOfSpectral(spectral) {
 // NOT a Home Bernal, and a player has at most one Home Bernal ever.
 function isHomeBernalUnit(bn) {
   if (!bn || !bn.anchored) return false;
+  // V9 Sirens record home-ness at anchoring (mirror of engine.js#isHomeBernal).
+  if (typeof bn.home === 'boolean') return bn.home;
   if (bn.cardId === 'ber_geo_elevator_bernal' && bn.siteId === 'burn-geo') return true;
   return !!(bn.siteId && NODE_TAGS[String(bn.siteId)] && NODE_TAGS[String(bn.siteId)].homeBernal);
 }
@@ -13103,12 +13135,12 @@ function myCrewReactorKinds() {
     kinds = kinds ? Array.from(new Set([...kinds, ...pw.crewOnBoardReactor])) : [...pw.crewOnBoardReactor];
   }
   // M4 Battery on your Crew (engine batteryCrewKinds): side 1 the pulse
-  // generator, side 2 the X exotic reactor. Augments exist only in M4, which never runs with M2.
+  // generator, side 2 the X exotic reactor.
   const bat = (mySnapshotPlayer() || {}).augments;
   const b = bat && bat.battery;
-  // A Battery on one Crew card supplies through that slot (slot.augSupplies);
-  // only an older Colony chit powers every Crew.
-  const bk = (b && !b.crewId) ? (b.side === 1 ? ['gen-radioisotope'] : b.side === 2 ? ['reactor-fission'] : []) : [];
+  // A Battery on one Crew card (or, with M2, one Colonist) supplies through
+  // that slot (slot.augSupplies); only an older Colony chit powers every Crew.
+  const bk = (b && !b.crewId && !b.colonistId) ? (b.side === 1 ? ['gen-radioisotope'] : b.side === 2 ? ['reactor-fission'] : []) : [];
   if (bk.length) kinds = Array.from(new Set([...(kinds || []), ...bk]));
   return kinds;
 }
@@ -17115,7 +17147,12 @@ function ensureMapShell(host) {
     // While an operation is still in hand this button IS the ops-menu opener
     // (its label reads "Ops"): use the op first. Only once ops are spent does
     // tapping it end the turn.
-    if (getOpsRemaining() > 0) { openOpsMenu(); return; }
+    // The Augment operation runs any number of times a turn once begun, so
+    // while it is open the button keeps opening the ops menu (which then
+    // carries its own End turn entry).
+    const endFromMenu = _endTurnFromOpsMenu;
+    _endTurnFromOpsMenu = false;
+    if (getOpsRemaining() > 0 || (!endFromMenu && augmentStillOpen())) { openOpsMenu(); return; }
     // Confirm before ending with budget the player could still use: an
     // operational rocket (active thruster) plus an unspent move. (Ops are
     // always 0 here, since ops > 0 opens the menu above.)
@@ -17425,18 +17462,19 @@ function ensureMapShell(host) {
       // the turn yet). Otherwise, an unspent operation reads "Ops" (and opens
       // the operations menu); only once ops are spent is it the End turn
       // button, which can glow when no auction lot is waiting on a bid.
-      const hasOps = ops > 0;
+      const hasOps = ops > 0 || augmentStillOpen();
       endTurnBtn.textContent = auctionInProgress
         ? '🔨 Auctioning'
         : (hasOps ? '⚙ Ops' : '⏭ End turn');
       endTurnBtn.classList.toggle('is-ops', hasOps && !lockedByOnline && !auctionInProgress);
       endTurnBtn.classList.toggle('needs-end',
-        ops <= 0 && !auctionInProgress && !lockedByOnline);
+        !hasOps && !auctionInProgress && !lockedByOnline);
       endTurnBtn.title = lockedByOnline
         ? 'Waiting for your turn.'
         : (auctionInProgress
           ? 'An auction is open - resolve it before ending your turn.'
-          : (hasOps ? 'You still have an operation - tap to use it' : 'End your turn'));
+          : (ops > 0 ? 'You still have an operation - tap to use it'
+            : hasOps ? 'Implant more chits, or end your turn' : 'End your turn'));
       // "Next table": when I'm just WAITING on other players here, and another of
       // my games needs me, turn the dead End-turn button into a jump to that
       // table instead. I'm idle-waiting when it's not my turn (locked) OR an
@@ -22644,6 +22682,14 @@ async function passTurn() {
 // player's main decision aid: it lists what they can spend their
 // one operation on this turn, with the always-available ops as
 // one-tap shortcuts (Income first) and the context ops as hints.
+// The Augment operation (M4) is under way this turn: the first Implant spent
+// the operation and every later one this turn is free.
+let _endTurnFromOpsMenu = false;
+function augmentStillOpen() {
+  if (!_online || !_onlineSnapshot || !_onlineSnapshot.m4 || !isOnlineMyTurn()) return false;
+  const me = mySnapshotPlayer();
+  return !!(me && me.augmentOpThisTurn && firstAugmentShape());
+}
 function openOpsMenu() {
   document.querySelector('.ops-menu-overlay')?.remove();
   const overlay = document.createElement('div');
@@ -22676,8 +22722,11 @@ function openOpsMenu() {
     </ul>
   `;
   const now = panel.querySelector('#ops-menu-now');
-  const addOp = (label, title, fn, enabled = true) => {
+  // With the operation spent (the menu is open only because the Augment
+  // operation still is), list just the free entries.
+  const addOp = (label, title, fn, enabled = true, free = false) => {
     const b = document.createElement('button');
+    if (ops <= 0 && !free) return b;
     b.type = 'button';
     b.className = 'ops-menu-op modal-btn stack';
     b.disabled = !enabled;
@@ -22713,17 +22762,30 @@ function openOpsMenu() {
     'Take no other operation: bank +1 aqua and end your turn.',
     passTurn);
   if (tradePortReady()) {
-    addOp('🏪 Trade Port (free)', 'Start of turn: discard 2 hand cards to take the top card of a patent deck. Free action.', doTradePort);
+    addOp('🏪 Trade Port (free)', 'Start of turn: discard 2 hand cards to take the top card of a patent deck. Free action.', doTradePort, true, true);
   }
   // M4 Implant (4C4): the Augment operation, once a fulfilled contract put a
   // cybernetics icon in your portfolio.
   const augShape = (_onlineSnapshot && _onlineSnapshot.m4) ? firstAugmentShape() : null;
+  // The first Implant of the turn spends the operation; every later one this
+  // turn is free (the same Augment operation, any number of times).
+  const augOpen = !!(augShape && (mySnapshotPlayer() || {}).augmentOpThisTurn);
   if (augShape) {
-    addOp('🧬 Implant', 'Place augmentation chits on your Colonists (Crew without Module 2). Costs one operation.',
-      () => openAugmentWizard(augShape));
+    addOp(augOpen ? '🧬 Implant (free)' : '🧬 Implant',
+      augOpen ? 'Place more augmentation chits this turn. Free: your Augment operation is already under way.'
+        : 'Place augmentation chits on your Colonists (Crew without Module 2). Costs one operation.',
+      () => openAugmentWizard(augShape), true, augOpen);
+  }
+  // The operation is spent but the Augment operation is still open: the menu
+  // is how the turn ends too.
+  if (ops <= 0 && augOpen) {
+    addOp('⏭ End turn', 'End your turn.', () => {
+      _endTurnFromOpsMenu = true;
+      document.getElementById('turn-end')?.click();
+    }, true, true);
   }
   if (piggybackAllowance(_onlineSnapshot) > 0) {
-    addOp(`🚀 Piggyback (up to mass ${piggybackAllowance(_onlineSnapshot)}, free)`, 'Ride an opponent\'s launch: boost hand cards to LEO for free.', doPiggyback);
+    addOp(`🚀 Piggyback (up to mass ${piggybackAllowance(_onlineSnapshot)}, free)`, 'Ride an opponent\'s launch: boost hand cards to LEO for free.', doPiggyback, true, true);
   }
 
   // Site-op shortcuts: sites where a site-op is possible (your
@@ -31282,20 +31344,21 @@ function showSitePopupFor(site) {
       });
     }
   }
-  // Delivery action (rulebook). Ship a Black-Side card from an outpost at your
+  // Delivery action (rulebook I9, "No Module 1": hidden when M1 is on). Ship a
+  // patent card on either side (house rule 2026-12-08) from an outpost at your
   // factory back to LEO. Cost: zones-from-Earth x2 (+1 if site number > 7)
   // water, paid from the outpost's tank. Costs the turn's operation. ONE
   // "Deliver..." button opens a picker listing every deliverable card.
   {
     const factory = getFactory(site.id);
-    if (iCanUseFactory(factory)) {
+    if (!isM1() && iCanUseFactory(factory)) {
       const cost = deliveryCost(site);
       const items = [];
       for (const op of Object.values(getOutposts())) {
         if (op.siteId !== site.id) continue;
         for (const c of (op.cards || [])) {
-          if (c.face !== 'secondary') continue;
           const card = PATENTS_BY_ID[c.id];
+          if (!card) continue;
           const afford = (Number(op.tank) || 0) >= cost;
           items.push({
             letter: op.letter, cardId: c.id, name: card ? card.name : c.id,
@@ -31312,7 +31375,7 @@ function showSitePopupFor(site) {
           variant: anyAfford ? 'rocket' : 'secondary',
           disabled: !anyAfford,
           title: anyAfford
-            ? `Pick a Black-Side card to ship to LEO (${cost} water from its outpost).`
+            ? `Ship a card to LEO (${cost} water from its outpost).`
             : `No outpost here has the ${cost} water to deliver.`,
           onClick: () => {
             if (!anyAfford) return;
@@ -36634,14 +36697,15 @@ export const STATS = {
 // M4 contracts UI (contracts-ui.js): reads the cached snapshot, routes on-turn
 // actions through submitOnlineOp and auction bids (any seat) through the
 // auction submitter, exactly like the patent auction.
-// M4 augmentation chits drawn on Crew cards (any seat's crew: augments are
-// open information).
+// M4 augmentation chits drawn on the card that holds them: a Crew card, or
+// with M2 a Colonist (any seat's: augments are open information).
 setAugChitHook((cardId) => {
   if (!isM4() || !_onlineSnapshot) return null;
   const out = [];
   for (const p of (_onlineSnapshot.players || [])) {
     for (const [shape, a] of Object.entries(p.augments || {})) {
-      if (a && a.crewId && String(a.crewId) === String(cardId)) out.push([shape, a.side]);
+      const holder = a && (a.crewId || a.colonistId);
+      if (holder && String(holder) === String(cardId)) out.push([shape, a.side]);
     }
   }
   return out;

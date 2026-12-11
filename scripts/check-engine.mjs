@@ -21,7 +21,7 @@ import { SITES_BY_ID as SITES_BY_ID_X } from '../data/sites.js';
 import { NODE_TAGS as NODE_TAGS_X } from '../data/node-tags.js';
 import { hotSeatWaitingOn, resolveHotSeatActor } from '../data/hot-seat.js';
 import { applyOperation, slotMass, autoFixGlitches, liveScoreboard, bernalVpByPlayer, bernalRowsByPlayer, assemblyVpByPlayer, repairSpeciesDeckSplit, cycleMarketDecks, rocketSolarZone, activeNetThrust, outpostWater, buildFutureCtx, resolveSunspotEvent, computeFinalScores } from '../server/game/engine.js';
-import { BERNALS } from '../data/bernals.js';
+import { BERNALS, SOLAR_CELL_BERNAL_ID, solarCellThrustBonus } from '../data/bernals.js';
 import { FUTURE_GOALS, SYNODIC_COMET_IDS, CENTAUR_SITE_IDS } from '../data/future-goals.js';
 import { PLANNER_SLUG_ALIASES } from '../data/site-aliases.js';
 import { slugify } from '../data/planner-ids.js';
@@ -974,6 +974,128 @@ check('a LEO meeting trades LEO Stack cards (N3)', () => {
   const mixed = offer(m.st, m.A, m.B, { leoCardIds: [card.id], water: 1 });
   assert(!mixed.ok && mixed.error === 'leo_stack_needs_leo', `a LEO card + fuel deal was let through: ${mixed.ok ? 'accepted' : mixed.error}`);
   return `${card.name} moved LEO Stack to LEO Stack on its face; crew ${crew ? 'refused' : 'n/a'}, purple ${gw ? 'refused' : 'n/a'}, mixed with fuel refused`;
+});
+
+// Player report 2026-12-11: the partner's Metallic Hydrogen sat aboard his
+// rocket parked at LEO, so it could not be asked for until his next turn's cargo
+// transfer to the LEO Stack. A rocket at LEO is at the LEO meeting too.
+check('a LEO meeting trades cards aboard any stack parked at LEO', () => {
+  const card = PATENTS.find((c) => c.type === 'thruster' && c.faces && c.faces.secondary);
+  const setup = (rocketSite) => {
+    const st = startedGame({ seats: 2 });
+    st.activeIndex = 0;
+    const [A, B] = st.players;
+    A.aqua = 10;
+    B.rocket.siteId = rocketSite;
+    B.rocket.stack = [...(B.rocket.stack || []), { id: card.id, kind: 'patent', face: 'primary' }];
+    return { st, A, B };
+  };
+  const ask = ({ st, A, B }) => applyOperation(st, { kind: 'TRADE_OFFER', partnerId: B.profileId,
+    give: { aqua: 2 }, receive: { leoCardIds: [card.id] } }, { profileId: A.profileId });
+  const g = setup(null);
+  const o = ask(g);
+  assert(o.ok, `asking for a card aboard the LEO rocket was refused: ${o.error}`);
+  const acc = applyOperation(o.state, { kind: 'TRADE_ACCEPT', version: o.state.trade.version }, { profileId: g.B.profileId });
+  assert(acc.ok, `accept refused: ${acc.error}`);
+  const [A2, B2] = acc.state.players;
+  assert(!B2.rocket.stack.some((x) => x.id === card.id), 'the card is still aboard the giver\'s rocket');
+  const got = (A2.leo || []).find((x) => x.id === card.id);
+  assert(got && got.face === 'primary', `the card did not land in the receiver's LEO Stack on its face (${JSON.stringify(got)})`);
+  const away = ask(setup('ceres'));
+  assert(!away.ok && away.error === 'card_not_in_leo', `a card aboard a rocket away from LEO traded: ${away.ok ? 'accepted' : away.error}`);
+  // Any stack at LEO (user 2026-12-11): a Freighter and a Bernal parked there too.
+  for (const unit of ['freighter', 'bernal']) {
+    const u = setup('ceres');
+    u.B.rocket.stack = u.B.rocket.stack.filter((x) => x.id !== card.id);
+    const slot = { id: card.id, kind: 'patent', face: 'primary' };
+    if (unit === 'freighter') u.B.freighter = { cardId: 'fre_poodle_steam', face: 'primary', siteId: null, stack: [slot], tank: 0, wiring: {}, route: [] };
+    else u.B.bernals = [{ cardId: BERNALS[0].id, figure: 'kalpana', face: 'primary', anchored: false, siteId: null, stack: [slot], tank: 0, wiring: {}, route: [] }];
+    const uo = ask(u);
+    assert(uo.ok, `asking for a card aboard a ${unit} at LEO was refused: ${uo.error}`);
+    const ua = applyOperation(uo.state, { kind: 'TRADE_ACCEPT', version: uo.state.trade.version }, { profileId: u.B.profileId });
+    assert(ua.ok, `${unit}: accept refused: ${ua.error}`);
+    const B3 = ua.state.players.find((p) => p.profileId === u.B.profileId);
+    const left = unit === 'freighter' ? B3.freighter.stack : B3.bernals[0].stack;
+    assert(!left.some((x) => x.id === card.id), `the card is still aboard the ${unit}`);
+    assert(ua.state.players.find((p) => p.profileId === u.A.profileId).leo.some((x) => x.id === card.id), `${unit}: not in the receiver's LEO Stack`);
+  }
+  return `${card.name} went from the LEO rocket, Freighter and Bernal to the LEO Stack; refused with the rocket at Ceres`;
+});
+
+// User 2026-12-11: "any card colocated can be traded" - off any of the giver's
+// stacks on the meeting space, onto the receiver's (rocket, outpost, Bernal,
+// Freighter), and when none of theirs can take it a new outpost opens there if
+// a slot is free.
+check('a site meeting trades any colocated card, opening an outpost when needed', () => {
+  const card = PATENTS.find((c) => c.type === 'thruster' && c.faces && c.faces.secondary);
+  const SITE = 'ceres';
+  const build = () => {
+    const st = startedGame({ seats: 2 });
+    st.activeIndex = 0;
+    const [A, B] = st.players;
+    A.aqua = 10;
+    A.rocket.siteId = 'vesta'; B.rocket.siteId = 'hygiea';
+    return { st, A, B };
+  };
+  const deal = (g) => {
+    const o = applyOperation(g.st, { kind: 'TRADE_OFFER', partnerId: g.B.profileId,
+      give: { aqua: 1 }, receive: { cargoCardIds: [card.id] } }, { profileId: g.A.profileId });
+    if (!o.ok) return o;
+    assert(o.state.trade.location === SITE, `met at ${o.state.trade.location}`);
+    return applyOperation(o.state, { kind: 'TRADE_ACCEPT', version: o.state.trade.version }, { profileId: g.B.profileId });
+  };
+  const slot = () => ({ id: card.id, kind: 'patent', face: 'primary' });
+  const pl = (st, id) => st.players.find((p) => p.profileId === id);
+  // Off the giver's Bernal onto the receiver's outpost there.
+  let g = build();
+  g.B.bernals = [{ cardId: BERNALS[0].id, figure: 'kalpana', face: 'primary', anchored: false, siteId: SITE, stack: [slot()], tank: 0, wiring: {}, route: [] }];
+  g.A.outposts = { A: { letter: 'A', siteId: SITE, cards: [], tank: 0 } };
+  let r = deal(g);
+  assert(r.ok, `Bernal to outpost: ${r.error}`);
+  assert(pl(r.state, g.A.profileId).outposts.A.cards.some((x) => x.id === card.id), 'not on the receiver\'s outpost');
+  assert(!pl(r.state, g.B.profileId).bernals[0].stack.some((x) => x.id === card.id), 'still on the giver\'s Bernal');
+  // Off the giver's outpost; the receiver has only a full Freighter there, so a new outpost opens.
+  g = build();
+  g.B.outposts = { A: { letter: 'A', siteId: SITE, cards: [slot()], tank: 0 } };
+  g.A.freighter = { cardId: 'fre_poodle_steam', face: 'primary', siteId: SITE, stack: [], tank: 0, wiring: {}, route: [] };
+  r = deal(g);
+  assert(r.ok, `outpost to a new outpost: ${r.error}`);
+  const made = Object.values(pl(r.state, g.A.profileId).outposts || {}).find((o) => o.siteId === SITE);
+  assert(made && made.cards.some((x) => x.id === card.id), `no new outpost with the card (${JSON.stringify(pl(r.state, g.A.profileId).outposts)})`);
+  // Every outpost slot taken: refused.
+  g = build();
+  g.B.outposts = { A: { letter: 'A', siteId: SITE, cards: [slot()], tank: 0 } };
+  g.A.freighter = { cardId: 'fre_poodle_steam', face: 'primary', siteId: SITE, stack: [], tank: 0, wiring: {}, route: [] };
+  g.A.outposts = Object.fromEntries(['A', 'B', 'C', 'D'].map((l) => [l, { letter: l, siteId: 'pallas', cards: [], tank: 0 }]));
+  r = deal(g);
+  assert(!r.ok && r.error === 'no_stack_to_receive', `no slot left: ${r.ok ? 'traded' : r.error}`);
+  return 'Bernal to outpost; outpost to a new outpost past a Factory-Loading-Only Freighter; refused with no slot';
+});
+
+// User 2026-12-11: with a Home Bernal anchored, the empty rocket still holding
+// fuel at the Bernal could not form at LEO (rocket_fuel_locked). LEO and your
+// Home Bernal both reach the Aqua Bank, so the fuel is bank water at either and
+// the rocket may form at whichever one the cards come from.
+check('an empty fuelled rocket re-forms between LEO and the Home Bernal', () => {
+  const card = PATENTS.find((c) => c.type === 'radiator');
+  const build = (rocketSite) => {
+    const st = startedGame({ seats: 1, m0: true, m1: true, m2: true });
+    const me = st.players[st.activeIndex];
+    me.bernals = [{ cardId: BERNALS[0].id, figure: 'kalpana', face: 'primary', anchored: true, home: true,
+      siteId: 'burn-9b26i', stack: [], tank: 0, wiring: {}, route: [] }];
+    me.rocket.stack = []; me.rocket.tank = 3; me.rocket.siteId = rocketSite;
+    me.leo = [{ id: card.id, kind: 'patent', face: 'primary' }];
+    return { st, me };
+  };
+  const send = ({ st, me }) => applyOperation(st, { kind: 'TRANSFER', from: 'leo', to: 'rocket', cardIds: [card.id] }, { profileId: me.profileId });
+  const g = build('burn-9b26i');
+  const r = send(g);
+  assert(r.ok, `forming at LEO from the Home Bernal: ${r.error}`);
+  const R = r.state.players.find((p) => p.profileId === g.me.profileId).rocket;
+  assert(R.siteId == null && R.tank === 3 && R.stack.some((x) => x.id === card.id), `rocket ${JSON.stringify({ site: R.siteId, tank: R.tank })}`);
+  const far = send(build('ceres'));
+  assert(!far.ok && far.error === 'rocket_fuel_locked', `fuel out at Ceres still locks: ${far.ok ? 'formed' : far.error}`);
+  return 'formed at LEO with 3 fuel; still locked out at Ceres';
 });
 
 check('any two colocated units make a meeting place, not just rockets', () => {
@@ -4744,6 +4866,40 @@ check('a rocket resolves its solar zone from the wire slug it is parked on', () 
   return `Mars/Ceres/waypoint all resolve, the turn stamp wins, and the zone moves thrust (Mars ${mars}, Mercury ${mercury})`;
 });
 
+check('A solar REACTOR in the chain makes the thruster solar-driven (D-D Fusion Magneto-Inertial)', () => {
+  // Player report 2026-12-07: an Ablative Plate powered by the D-D Fusion
+  // Magneto-Inertial (a solar reactor) ignored the Ceres zone's -2.
+  const THR = 'thr_ablative_plate';
+  const thrustAt = (slug, reactor) => {
+    const st = startedGame({ seats: 2 });
+    const me = st.players[0];
+    me.rocket.siteId = slug;
+    me.rocket.turnStartSiteId = slug;
+    me.rocket.stack = [{ id: THR, kind: 'patent', face: 'primary' }, { id: reactor, kind: 'patent', face: 'primary' }];
+    me.rocket.activeThrusterId = THR;
+    me.rocket.tank = 0;
+    return activeNetThrust(me.rocket, false, 0, 0, null);
+  };
+  const DD = 'rea_d_d_fusion_magneto_inertial';
+  const earth = thrustAt('leo', DD);
+  const ceres = thrustAt('ceres', DD);
+  assert(earth - ceres === 2, `the Ceres zone did not take 2 off a solar-reactor thruster (Earth ${earth}, Ceres ${ceres})`);
+  return `Ablative Plate + D-D Fusion Magneto-Inertial: Earth zone ${earth}, Ceres zone ${ceres}`;
+});
+
+check('Solar Cell Bernal: HOME +1 on the white face, +2 on the Lab side, never +3', () => {
+  // Player report 2026-12-07 asked for +3 at a home orbit. The purple Solar Cell
+  // Lab REPLACES the white face, so the HOME +1 does not add to its +2.
+  const bn = (over) => [{ cardId: SOLAR_CELL_BERNAL_ID, anchored: true, ...over }];
+  const home = () => true, away = () => false;
+  assert(solarCellThrustBonus(bn({}), home) === 1, 'white face at home: +1');
+  assert(solarCellThrustBonus(bn({}), away) === 0, 'white face away from home: 0 (HOME ability)');
+  assert(solarCellThrustBonus(bn({ face: 'secondary', promoted: true }), home) === 2, 'Lab at home: +2, not +3');
+  assert(solarCellThrustBonus(bn({ face: 'secondary', promoted: true }), away) === 2, 'Lab anchored anywhere: +2');
+  assert(solarCellThrustBonus(bn({ anchored: false, face: 'secondary' }), home) === 0, 'unanchored: 0');
+  return 'white +1 at home only; Lab +2 anywhere';
+});
+
 check('MOONCABLE pipes at most 7 tanks, and only once a turn', () => {
   const st = mooncableGame();
   const first = dirtRefuel(st, 99);
@@ -7690,6 +7846,104 @@ check('a Bernal must be anchored to promote', () => {
   assert(anchored.error !== 'bernal_not_anchored',
     'an ANCHORED Bernal was still refused for not being anchored');
   return `unanchored refused as bernal_not_anchored; anchored gets past it (${anchored.ok ? 'promoted' : anchored.error})`;
+});
+
+// Player report 2026-11-19: an L2 Collimator Bernal promoted out by the Hygiea
+// Family. Its Push dome needs a Push Colony (a colony on a push-icon site) on its
+// space or in its raygun line of sight (2A3a), not any colony.
+check('a Push-dome Bernal (L2 Collimator) promotes only beside a push colony', () => {
+  const bern = BERNALS.find((c) => c.id === 'ber_l2_collimator_bernal');
+  assert(bern && bern.promotionColony === 'Push', `Collimator dome: ${bern && bern.promotionColony}`);
+  const tryAt = (siteId, colonyAt) => {
+    let st = createInitialState({ players: [{ profileId: 1, name: 'P1', seat: 1 }],
+      seed: 'check-engine', maxRounds: 5, m0: true, m1: true, m2: true });
+    for (const p of [...st.players]) {
+      const c = CREW.find((x) => x.color === p.color) || CREW[0];
+      st = applyOperation(st, { kind: 'PICK_CREW', cardId: c.id, face: 'primary' }, { profileId: p.profileId }).state;
+    }
+    st.activeIndex = 0;
+    const me = st.players[0];
+    me.opsRemaining = 4;
+    if (colonyAt) st.colonies[colonyAt] = { ownerId: me.profileId, type: 'colony' };
+    me.bernals = [{
+      cardId: bern.id, figure: 'kalpana', face: 'primary', promoted: false, anchored: true,
+      siteId, stack: [], tank: 0, wiring: {}, route: [],
+      activeThrusterId: null, activeProspectorId: null, movesRemaining: 1,
+    }];
+    return applyOperation(st, { kind: 'PROMOTE', unit: 'bernal', cardId: bern.id }, { profileId: 1 });
+  };
+  const hygiea = tryAt('hoh-bpl5b', 'badenia');
+  assert(!hygiea.ok && hygiea.error === 'no_promotion_colony', `by Hygiea beside a Badenia colony: ${hygiea.error || 'promoted'}`);
+  const ceres = tryAt('ceres', 'ceres');
+  assert(!ceres.ok && ceres.error === 'no_promotion_colony', `at a Ceres colony (no push icon): ${ceres.error || 'promoted'}`);
+  const cruithne = tryAt('lag-whkzi', 'cruithne');
+  assert(cruithne.ok, `beside a Cruithne push colony: ${cruithne.error}`);
+  return 'refused by Hygiea and at Ceres; promoted beside the Cruithne push colony';
+});
+
+// Player report 2026-12-07: a Factory Loading Only Freighter could not load at
+// an anchored non-Home Bernal. 1B3b (Module 2 text): "at a Factory or Anchored
+// Bernal that is not in its Home Orbit".
+check('a Factory Loading Only Freighter loads at an anchored non-Home Bernal (M2)', () => {
+  const FR = 'fre_poodle_steam';
+  assert(PATENTS_BY_ID[FR].faces.primary.factoryOnly, 'Poodle Steam is Factory Loading Only on its white side');
+  const CARGO = PATENTS.find((c) => c.type === 'radiator' && (c.faces.primary.mass | 0) <= 2).id;
+  const tryLoad = ({ m2 = true, bernal = null } = {}) => {
+    let st = createInitialState({ players: [{ profileId: 1, name: 'P1', seat: 1 }, { profileId: 2, name: 'P2', seat: 2 }],
+      seed: 'check-engine', maxRounds: 5, m0: m2, m1: true, m2 });
+    for (const p of [...st.players]) {
+      const c = CREW.find((x) => x.color === p.color) || CREW[0];
+      st = applyOperation(st, { kind: 'PICK_CREW', cardId: c.id, face: 'primary' }, { profileId: p.profileId }).state;
+    }
+    const me = st.players[st.activeIndex];
+    const rival = st.players.find((p) => p !== me);
+    me.opsRemaining = 4;
+    me.freighter = { cardId: FR, face: 'primary', siteId: 'ceres', stack: [], tank: 0, wiring: {}, route: [] };
+    me.outposts = { A: { letter: 'A', siteId: 'ceres', cards: [{ id: CARGO, kind: 'patent', face: 'primary' }], tank: 0 } };
+    if (bernal) rival.bernals = [{ cardId: BERNALS[0].id, figure: 'kalpana', face: 'primary', promoted: false,
+      anchored: true, siteId: 'ceres', stack: [], tank: 0, wiring: {}, route: [], ...bernal }];
+    return applyOperation(st, { kind: 'TRANSFER', from: 'outpostA', to: 'freighter', cardIds: [CARGO] }, { profileId: me.profileId });
+  };
+  const none = tryLoad();
+  assert(!none.ok && none.error === 'factory_only', `no Factory or Bernal: ${none.error || 'loaded'}`);
+  const away = tryLoad({ bernal: { home: false } });
+  assert(away.ok, `beside a rival's anchored non-Home Bernal: ${away.error}`);
+  const home = tryLoad({ bernal: { home: true } });
+  assert(!home.ok && home.error === 'factory_only', `beside a Home-Orbit Bernal: ${home.error || 'loaded'}`);
+  const m1only = tryLoad({ m2: false, bernal: { home: false } });
+  assert(!m1only.ok && m1only.error === 'factory_only', `without Module 2: ${m1only.error || 'loaded'}`);
+  return 'refused with nothing there, at a Home-Orbit Bernal and without M2; loaded beside a non-Home Bernal';
+});
+
+// Delivery (I9, user 2026-12-08): a patent card on EITHER side ships from an
+// outpost at your Factory to LEO, and the operation is off when M1 is in play
+// (I9 is a "No Module 1" rule).
+check('Delivery ships a white- or black-side card, and is off with M1', () => {
+  const CARD = PATENTS.find((c) => c.type === 'radiator').id;
+  const tryDeliver = ({ m1 = false, face = 'primary', id = CARD } = {}) => {
+    let st = createInitialState({ players: [{ profileId: 1, name: 'P1', seat: 1 }],
+      seed: 'check-engine', maxRounds: 5, m1 });
+    for (const p of [...st.players]) {
+      const c = CREW.find((x) => x.color === p.color) || CREW[0];
+      st = applyOperation(st, { kind: 'PICK_CREW', cardId: c.id, face: 'primary' }, { profileId: p.profileId }).state;
+    }
+    const me = st.players[st.activeIndex];
+    me.opsRemaining = 4;
+    st.factories.ceres = { ownerId: me.profileId, spectralType: 'C' };
+    me.outposts = { A: { letter: 'A', siteId: 'ceres', cards: [{ id, kind: 'patent', face }], tank: 20 } };
+    return { r: applyOperation(st, { kind: 'DELIVERY', siteId: 'ceres', letter: 'A', cardId: id }, { profileId: me.profileId }), pid: me.profileId };
+  };
+  const white = tryDeliver({ face: 'primary' });
+  assert(white.r.ok, `white side: ${white.r.error}`);
+  const landed = white.r.state.players.find((p) => p.profileId === white.pid).leo.find((s) => s.id === CARD);
+  assert(landed && landed.face === 'primary', 'lands in LEO still white side up');
+  const black = tryDeliver({ face: 'secondary' });
+  assert(black.r.ok, `black side: ${black.r.error}`);
+  const m1 = tryDeliver({ m1: true });
+  assert(!m1.r.ok && m1.r.error === 'delivery_m1', `with M1: ${m1.r.error || 'delivered'}`);
+  const crew = tryDeliver({ id: CREW[0].id });
+  assert(!crew.r.ok && crew.r.error === 'not_deliverable', `a Crew card: ${crew.r.error || 'delivered'}`);
+  return 'white and black delivered; refused with M1 and for a Crew card';
 });
 
 // "Behind lander burns" means a TAGGED lander burn in the well, not any burn
@@ -13359,6 +13613,40 @@ check('M4 + M2 promotion counts (4C7e): a Bernal needs 3 different augmentations
   r = op(g.st, 'PROMOTE', g.P.profileId, { unit: 'bernal', cardId: found.bern.id });
   assert(!r.ok, 'a Home Bernal promoted under M4 + M2');
   return `${found.bern.name} at ${found.siteId}: 2 refused, 3 promoted, Home refused (${r.error})`;
+});
+
+check('Augment any number of times a turn: the first Implant spends the operation, later ones are free', () => {
+  const withShape = (sh) => conFace((f) => (f.cybernetics || []).includes(sh));
+  // Without M2: chits on a Colony.
+  const st = startedGame({ m4: true });
+  const me = currentPlayerOf(st);
+  fulfilledWith(me, withShape('jar'), withShape('heart'), withShape('battery'));
+  st.colonies = { ceres: { ownerId: me.profileId } };
+  me.opsRemaining = 1;
+  let r = op(st, 'IMPLANT', me.profileId, { colony: 'ceres', implants: [{ shape: 'jar', side: 2 }] });
+  assert(r.ok, `first implant: ${r.error}`);
+  let P = pl(r.state, me.profileId);
+  assert(P.opsRemaining === 0 && P.augmentOpThisTurn, `first implant spent the operation: ops ${P.opsRemaining}`);
+  r = op(r.state, 'IMPLANT', me.profileId, { colony: 'ceres', implants: [{ shape: 'heart', side: 2 }] });
+  assert(r.ok, `second implant: ${r.error}`);
+  r = op(r.state, 'IMPLANT', me.profileId, { colony: 'ceres', remove: ['jar'], implants: [{ shape: 'battery', side: 2 }] });
+  assert(r.ok, `third implant with a juggle: ${r.error}`);
+  P = pl(r.state, me.profileId);
+  assert(P.opsRemaining === 0 && P.augments.heart && P.augments.battery && !P.augments.jar, `chits ${JSON.stringify(P.augments)}`);
+  // A new turn closes it: no operation left means no Implant.
+  const nx = JSON.parse(JSON.stringify(r.state));
+  pl(nx, me.profileId).augmentOpThisTurn = false;
+  const shut = op(nx, 'IMPLANT', me.profileId, { colony: 'ceres', implants: [{ shape: 'jar', side: 2 }] });
+  assert(!shut.ok && shut.error === 'no_ops_left', `next turn without an operation: ${shut.error || 'accepted'}`);
+  // With M2: chits on Colonists at an anchored Bernal.
+  const shape = conByCode('M4N242F').faces.primary.cybernetics[0];
+  const g = augGame();
+  g.P.opsRemaining = 1;
+  let m = op(g.st, 'IMPLANT', g.P.profileId, { bernal: 0, implants: [{ colonistId: 'col_biomechs', shape, side: 2 }] });
+  assert(m.ok && pl(m.state, g.P.profileId).opsRemaining === 0, `M2 first implant: ${m.error}`);
+  m = op(m.state, 'IMPLANT', g.P.profileId, { bernal: 0, remove: [shape], implants: [{ colonistId: 'col_biomechs', shape, side: 2 }] });
+  assert(m.ok, `M2 second implant: ${m.error}`);
+  return 'three Implants on one operation without M2, two with M2; a new turn needs the operation again';
 });
 
 // The smoke verdict above runs before the checks added below it; this one

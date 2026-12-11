@@ -277,7 +277,10 @@ per room and carried into the game state as a boolean (`state.m0`,
   a tip. A contract with the humans-on-board icon (a manned contract) counts as
   a Human for Glitch repair and for glory chits (load, carry, parade, Tragedy),
   and for nothing else yet (owner 2026-11-25; `engine.js#isGloryHuman`,
-  `stackCanFixGlitch`). The contract auction is ONLY the last step of the Fundraise window (no
+  `stackCanFixGlitch`). The Augment operation runs any number of times a turn: the first IMPLANT spends
+  the operation, every later one that turn is free (`player.augmentOpThisTurn`;
+  user 2026-12-05), and while it is open the toolbar keeps opening the ops menu,
+  which then lists only the free entries plus End turn. The contract auction is ONLY the last step of the Fundraise window (no
   toolbar or Market button starts it); the turn bar
   carries a timepiece badge ("N turns left") that opens the contract and where
   it is.
@@ -1079,7 +1082,7 @@ Operations (each one spends the turn's single operation):
 | Prospect | Evaluate and claim a site: ISRU <= Hydration, then roll 1d6 <= Site Size (Size > 5 auto-succeeds). | core |
 | Industrialize | Build a Factory: decommission a robonaut + refinery (plus supports) at a claimed site. | core |
 | ET Production | Produce a Black-Side card from Hand into a Factory matching the site's Spectral Type. | core |
-| Delivery | Move a Black-Side card from a Factory to LEO. Cost: FT = zones-from-Earth x2 (+1 if Site > 7). | core |
+| Delivery | Move a card (either side; house rule 2026-12-08, the book says Black-Side) from a Factory to LEO. Cost: FT = zones-from-Earth x2 (+1 if Site > 7). Off when M1 is in play (I9 is a "No Module 1" rule: Freighters haul instead). | core |
 | Fundraise | Replaces Income: place or move a delegate, gain 1 Aqua, run a vote tally. | M0 |
 | Promotion | Flip a Freighter / GW thruster / Colonist to its Purple-Side at its Promotion Site. | M1/M2 |
 | Nanofacture | Create a Mobile Factory at an anchored non-Home Bernal. | M1+M2 |
