@@ -976,6 +976,36 @@ check('a LEO meeting trades LEO Stack cards (N3)', () => {
   return `${card.name} moved LEO Stack to LEO Stack on its face; crew ${crew ? 'refused' : 'n/a'}, purple ${gw ? 'refused' : 'n/a'}, mixed with fuel refused`;
 });
 
+// Player report 2026-12-11: the partner's Metallic Hydrogen sat aboard his
+// rocket parked at LEO, so it could not be asked for until his next turn's cargo
+// transfer to the LEO Stack. A rocket at LEO is at the LEO meeting too.
+check('a LEO meeting also trades cards aboard a rocket parked at LEO', () => {
+  const card = PATENTS.find((c) => c.type === 'thruster' && c.faces && c.faces.secondary);
+  const setup = (rocketSite) => {
+    const st = startedGame({ seats: 2 });
+    st.activeIndex = 0;
+    const [A, B] = st.players;
+    A.aqua = 10;
+    B.rocket.siteId = rocketSite;
+    B.rocket.stack = [...(B.rocket.stack || []), { id: card.id, kind: 'patent', face: 'primary' }];
+    return { st, A, B };
+  };
+  const ask = ({ st, A, B }) => applyOperation(st, { kind: 'TRADE_OFFER', partnerId: B.profileId,
+    give: { aqua: 2 }, receive: { leoCardIds: [card.id] } }, { profileId: A.profileId });
+  const g = setup(null);
+  const o = ask(g);
+  assert(o.ok, `asking for a card aboard the LEO rocket was refused: ${o.error}`);
+  const acc = applyOperation(o.state, { kind: 'TRADE_ACCEPT', version: o.state.trade.version }, { profileId: g.B.profileId });
+  assert(acc.ok, `accept refused: ${acc.error}`);
+  const [A2, B2] = acc.state.players;
+  assert(!B2.rocket.stack.some((x) => x.id === card.id), 'the card is still aboard the giver\'s rocket');
+  const got = (A2.leo || []).find((x) => x.id === card.id);
+  assert(got && got.face === 'primary', `the card did not land in the receiver's LEO Stack on its face (${JSON.stringify(got)})`);
+  const away = ask(setup('ceres'));
+  assert(!away.ok && away.error === 'card_not_in_leo', `a card aboard a rocket away from LEO traded: ${away.ok ? 'accepted' : away.error}`);
+  return `${card.name} went from the LEO rocket to the LEO Stack; refused with the rocket at Ceres`;
+});
+
 check('any two colocated units make a meeting place, not just rockets', () => {
   const SITE = 'ceres';
   const ELSEWHERE = 'vesta';

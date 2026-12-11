@@ -18293,6 +18293,24 @@ const sideHasLeoContract = (giver, side) => (side.contractIds || []).some((id) =
 function sideHasLeoStack(side) {
   return (side.leoCardIds || []).length > 0;
 }
+// The slot a LEO meeting trades (N3): the giver's LEO Stack, or - since a rocket
+// parked at LEO is at LEO too, and cargo moves between the two for free - the
+// rocket's own stack while it sits at LEO (player report 2026-12-11: a card
+// aboard the LEO rocket could not be traded until the next turn's transfer).
+// Returns { arr, idx } or null.
+function rocketParkedAtLeo(owner) {
+  const s = owner.rocket && owner.rocket.siteId;
+  return s == null || s === leoSlug();
+}
+function leoTradeSlot(owner, id) {
+  const leo = owner.leo || [];
+  let idx = leo.findIndex((s) => s && s.id === id);
+  if (idx >= 0) return { arr: leo, idx };
+  if (!rocketParkedAtLeo(owner)) return null;
+  const st = (owner.rocket && owner.rocket.stack) || [];
+  idx = st.findIndex((s) => s && s.id === id);
+  return idx >= 0 ? { arr: st, idx } : null;
+}
 // Can this LEO Stack slot be handed over (N3)? Stack cards trade, but a Crew or
 // Colonist stays under its owner's control (N3d), and no Purple-Side (promoted)
 // card is transferable (N.b; for a GW thruster the secondary face IS its
@@ -18347,7 +18365,8 @@ function validateTradeSide(state, owner, side) {
     if (!(owner.rocket.stack || []).some((s) => s.id === id)) return 'card_not_aboard';
   }
   for (const id of (side.leoCardIds || [])) {
-    const why = leoSlotTradeRefusal((owner.leo || []).find((s) => s && s.id === id));
+    const at = leoTradeSlot(owner, id);
+    const why = leoSlotTradeRefusal(at ? at.arr[at.idx] : null);
     if (why) return why;
   }
   if (side.water > 0) {
@@ -18439,12 +18458,14 @@ function executeTradeSide(giver, receiver, side) {
     const i = giver.rocket.stack.findIndex((s) => s.id === id);
     if (i >= 0) { const [slot] = giver.rocket.stack.splice(i, 1); receiver.rocket.stack.push(slot); }
   }
-  // N3: traded LEO Stack cards move to the receiver's own LEO Stack, keeping the
-  // face they were on.
+  // N3: traded LEO cards (off the LEO Stack, or off the rocket parked at LEO)
+  // move to the receiver's own LEO Stack, keeping the face they were on.
   for (const id of (side.leoCardIds || [])) {
-    const i = (giver.leo || []).findIndex((s) => s && s.id === id);
-    if (i >= 0) {
-      const [slot] = giver.leo.splice(i, 1);
+    const at = leoTradeSlot(giver, id);
+    if (at) {
+      const [slot] = at.arr.splice(at.idx, 1);
+      if (at.arr === giver.rocket.stack && giver.rocket.activeThrusterId === id) giver.rocket.activeThrusterId = null;
+      if (at.arr === giver.rocket.stack && giver.rocket.activeProspectorId === id) giver.rocket.activeProspectorId = null;
       receiver.leo = Array.isArray(receiver.leo) ? receiver.leo : [];
       receiver.leo.push(slot);
     }

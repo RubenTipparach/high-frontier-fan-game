@@ -3066,9 +3066,13 @@ function buildTradeColumn(title, owner, context, opts = {}) {
   // LEO Stack cards (N3): every player's LEO Stack sits at LEO, so a LEO meeting
   // puts them on the table, the way a site meeting puts the cargo aboard there.
   // Crew stay with their owner (N3d) and no Purple-Side card trades.
+  // A rocket parked at LEO is at the meeting too, so its cards join the list.
+  const rocketAtLeoMeeting = owner.rocket && (owner.rocket.siteId == null
+    || (_onlineMaps && toPlannerId(_onlineMaps, owner.rocket.siteId) === leoPlannerId()));
   const leoChecks = atSite ? []
     : cardGroup('LEO Stack',
-      (owner.leo || []).filter(leoSlotTradeable).map((s) => s.id),
+      (owner.leo || []).concat(rocketAtLeoMeeting ? ((owner.rocket && owner.rocket.stack) || []) : [])
+        .filter(leoSlotTradeable).map((s) => s.id),
       'No tradeable cards in the LEO Stack.');
   // M4 contracts (4B2g): unfulfilled, not in default, in the hand (anywhere) or
   // on the LEO Stack (a LEO meeting). Its timepiece and late-fee aquas go along.
