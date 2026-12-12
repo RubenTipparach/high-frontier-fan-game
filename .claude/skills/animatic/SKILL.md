@@ -1,0 +1,103 @@
+---
+name: animatic
+description: Make a short animated comedy video (an animatic) with the High Frontier colonists - script, storyboard, pre-rendered Blender sets, cut-out paper puppets from the character kit, scratch voices, word-timed lip sync, synthesized sound effects, burned-in subtitles - rendered to MP4 at 16:9 and 9:16 (TikTok / Shorts / Reels). Use whenever someone asks for a sketch, sitcom short, skit, cartoon, animatic, storyboard-to-video, promo clip, TikTok, or wants to change an existing short ("make the animatic", "re-render the short", "fix the lip sync", "vertical version", "Bernal Family").
+metadata:
+  author: Claude Code
+  version: "1.0"
+---
+
+# Animatics: Bernal Family shorts
+
+The first short, "Return to Office" (Bernal Family episode 1), was built this way on
+2026-12-12, and every rule below is a note the owner made while watching it. The pipeline
+lives in `tools/animatic/`; one folder per episode, `tools/animatic/<episode>/`.
+
+**Branch rule:** this work goes on a `nodeploy` branch (`claude/nodeploy-...`): owner
+2026-12-12, "this should be a nodeploy branch". None of it is game code, so it must never
+trigger a deploy.
+
+## The order of work (each step waits for the owner)
+
+1. **Script.** A two-hander with two colonists from `data/colonists.js` (Duke = Botany Bay
+   Convicts, Anselm = Vatican Observers). Topical, short, punchy; one-minute target. The
+   owner asked for "something current" over game-rules jokes.
+2. **Storyboard** as a published Artifact page (owner approves before anything moves):
+   timing strip, one 16:9 frame per panel, shot / action / dialogue in screenplay type /
+   sound / voice direction, cast with voice notes, sound palette, subtitle style. Frames
+   use the real puppets and the real rendered sets, not sketches.
+3. **Animatic**: `tools/animatic/build.sh tools/animatic/<episode>`. Send both MP4s.
+4. **Notes from the owner** -> fix -> re-render both cuts (one `build.sh` run).
+
+## Pipeline (tools/animatic)
+
+| File | What it does |
+|---|---|
+| `setup.sh` | One-time: Python 3.11 env in `.cache/venv` (uv) with `bpy` (Blender 5), `piper-tts`, `numpy`, `faster-whisper`; downloads the two Piper voices to `.cache/voices`. |
+| `build.sh <episode> [--sets] [--only wide/vertical]` | Everything below in order, outputs `<episode>/out/<episode>-wide.mp4` and `-vertical.mp4`. About 3 min with sets cached, plus about 5 min when the sets render. |
+| `frames.cjs` | Headless Chromium frame renderer: loads the episode page, calls `renderFrame(t)` per frame, JPEG per frame. `VERT=1` for 1080 x 1920. |
+| `<episode>/render_sets.py` | Blender (Cycles, CPU) sets: one function per set, `render(name)` to `sets/<name>.jpg` at 1280 x 720. |
+| `<episode>/voices.py` | The SCRIPT: `PANELS = [(board start, board end, [(speaker, subtitle, spoken text)])]`. Piper voices each line; panels stretch to fit the read; writes `vo/*.wav` and `schedule.json`. |
+| `<episode>/align.py` | faster-whisper word timestamps per clip. |
+| `<episode>/lipsync.py` | Voiced span (on / off) from energy, Whisper word times mapped onto it, and a mouth shape per frame. |
+| `<episode>/mix.py` | Synthesized sound track (room tone, effects, plucked bass) + VO, `track.wav`; `ends.json` (cut, end). |
+| `<episode>/anim.js` + `index.html` | The picture: plates, puppets, gags, camera, subtitles, both aspect ratios. |
+| `<episode>/storyboard-figs.mjs` | The posed puppets for the storyboard page. |
+
+Generated files (`.cache`, `sets/`, `vo/`, `out/`, `track.wav`, `schedule.json`,
+`ends.json`) are git-ignored. A new episode: copy `return-to-office/`, rewrite `PANELS` in
+`voices.py`, the panel functions in `anim.js` and `mix.py`, and the sets.
+
+## Rules the owner set (do not relearn them)
+
+**Characters**
+- Puppets come from the character kit (`character-kit` skill, `scripts/rig2d/cutout.mjs`),
+  in the SAME looks as the colonist cards (`scripts/colonist-art-traced.mjs` FIGS). Hard
+  requirement: "Use paper puppet system". Never hand-draw people.
+- Pose by rotating bones and `reach` (IK). A hand to the face needs the upper arm
+  foreshortened (`pose.len = { upperR: 0.55, foreR: 0.85 }`) with the elbow bending down
+  (bend +1), or the elbow flies out and the arm crosses the chest ("Bad ik pose").
+- A held cup stops at the mouth corner, never over the face, and nobody drinks mid-line:
+  ease the action out 0.5 s around the character's lines (`talkNear`).
+- Lip sync swaps the MOUTH ONLY (`look.mouth`): eyes and brows keep the expression
+  ("Eyebrows and eyes should be independent of mouth movement"). Use the full Preston
+  Blair set (AI, E, O, U, MBP, FV, L, etc) driven by the spoken text, not an open / shut
+  flap ("more mouth shapes for different sounds").
+- Soft contact shadows under feet (not under a floating character).
+
+**Sets**
+- Backgrounds are pre-rendered 3D (Blender Cycles), puppets composited flat on top
+  ("look more pre-rendered").
+- Interiors are fully ENCLOSED (walls all round, ceiling, a wall behind the camera) so the
+  light bounces ("Make sure the interior is actually enclosed", "proper bounce light").
+- NO sunlight inside. The sun lights only what is outside (light linking:
+  `sun.light_linking.receiver_collection` / `blocker_collection` = the outside
+  collection). Interiors are lit by their own fixtures. ("No sunlight on interior at all.
+  Only on Neptune.")
+- Blender gotchas: a cylinder used as a floor drum needs `end_fill_type='NOTHING'` or its
+  cap fills the frame; the AgX transform washes out blues, so planets need deep base
+  colours; parent multi-part props to an empty and rotate the empty.
+
+**Sound and timing**
+- The cut follows the voice track. A natural read decides the panel lengths; say so when
+  the runtime grows past the brief, and offer line cuts rather than faster speech.
+- Every clip has silent head and tail (about 0.2 s / 0.3 s). Subtitles, mouths and gags key
+  off the VOICED span (`on` / `off`) and Whisper word times, never the clip start ("Audio
+  out of sync with animation"). A gag lands on its word: `wordT(line, word)` in `anim.js`.
+- Sound effects for a gag use the same cue time in `mix.py`.
+- Scratch voices: Piper `en_GB-northern_english_male-medium` (Duke, length 0.8) and
+  `en_GB-alan-medium` (Anselm, 0.92). There is no Australian Piper voice.
+
+**Formats**
+- Two cuts every time: 16:9 1280 x 720 and 9:16 1080 x 1920, same track.
+- Vertical is a REFRAME, not a crop: the window pans to the speaker (0.45 s ease), screens
+  become a portrait phone, gags and insets are placed inside the window clear of faces,
+  subtitles are large (60 px bold, black edge) above the TikTok caption / button zone.
+- Subtitles: white bold with a hard black edge, two lines (16:9) or three (9:16).
+
+## Checks before sending a video
+
+- Pull frames at the cue words and look: each gag on its word, nothing covering a face,
+  subtitles clear of screens and props, vertical window on the right person.
+- `ffprobe` both outputs: same duration, audio and video starting at 0.
+- The audio cannot be listened to here: say so, and check cue times numerically
+  (word times vs the frame where the gag starts).

@@ -1,0 +1,10 @@
+# Everything the pipeline generates; rebuild with build.sh.
+.cache/
+*/sets/
+*/vo/
+*/out/
+*/track.wav
+*/schedule.json
+*/ends.json
+*/figs.json
+*/.server.pid
