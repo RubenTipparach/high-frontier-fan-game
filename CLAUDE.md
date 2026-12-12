@@ -699,6 +699,18 @@ Mirrors the murdoku-companion split:
 └────────────────────────────────┘                └────────────────────────────────┘
 ```
 
+- **Hosting moved to Fly (owner 2026-12-12).** The game client is served by
+  the Fly app itself at `https://high-frontier-fan-game.fly.dev/`:
+  `server/Dockerfile`'s first stage runs `scripts/build.mjs` (commit id passed
+  as `BUILD_SHA`) and `server/index.js` serves `dist/` at `/` (hashed bundles
+  cached a year; `index.html`, `404.html`, `version.json` never cached; room /
+  sandbox links answered with `404.html`, the same bounce-to-root page).
+  GitHub Pages now publishes ONLY `pages-redirect.html` (as `index.html` and
+  `404.html`), which forwards every old address to the same path on Fly and
+  hands over the browser's saved `hf*` keys (the sign-in) in the
+  `#hfcarry=` fragment; the inline script at the top of `index.html` writes
+  back any key the Fly address does not already hold. The CI build job still
+  builds `dist/` as a gate. Notification / admin links point at Fly.
 - **Frontend**: plain HTML/CSS/ES modules, no framework. Local dev is
   build-free (serve the repo root; `index.html` loads the raw `./js/main.js`
   as ES modules). PRODUCTION runs one build step: `scripts/build.mjs` bundles

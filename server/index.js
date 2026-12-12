@@ -547,10 +547,10 @@ function requireAdminEdit(req, res, next) {
   return res.status(403).json({ error: tok ? 'read_only_token' : 'admin_auth_required' });
 }
 
-// Public game URL (GitHub Pages). Surfaced on the admin login / notice
-// pages so a player who wandered into the admin portal has a one-tap way
-// back to the game.
-const GAME_URL = 'https://rubentipparach.github.io/high-frontier-fan-game/';
+// Public game URL (served from this Fly app since 2026-12-12; the old GitHub
+// Pages address forwards here). Surfaced on the admin login / notice pages so
+// a player who wandered into the admin portal has a one-tap way back.
+const GAME_URL = 'https://high-frontier-fan-game.fly.dev/';
 
 // Minimal styled HTML page (login screen + error notices), matching the
 // OAuth callback's look.
@@ -2581,11 +2581,11 @@ function gameDisplayName(gameId) {
 
 // Public base URL of the static frontend, used to build "jump into the
 // room" deep links in notifications. Overridable via env for non-canonical
-// deploys; defaults to the GitHub Pages site. Room URLs are
+// deploys; defaults to the game on this Fly app. Room URLs are
 // `<base>/room/<code>` with the code lowercased (the form the SPA + the
 // case-insensitive server route both resolve).
 const PUBLIC_APP_URL = (process.env.PUBLIC_APP_URL
-  || 'https://rubentipparach.github.io/high-frontier-fan-game').replace(/\/+$/, '');
+  || 'https://high-frontier-fan-game.fly.dev').replace(/\/+$/, '');
 
 function gameRoomUrl(gameId) {
   const r = db

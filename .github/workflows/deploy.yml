@@ -109,14 +109,27 @@ jobs:
       - name: Build frontend
         run: BUILD_SHA="$(git rev-parse --short HEAD)" node scripts/build.mjs
 
+      # The game now lives on Fly.io (owner 2026-12-12), which builds and serves
+      # the same client itself (server/Dockerfile). The build above still runs
+      # as a gate. Pages publishes ONLY the forwarder: pages-redirect.html as
+      # both index.html and 404.html, so every old address (root, /room/<code>,
+      # a version-check reload) is sent to the same path on Fly, carrying the
+      # player's sign-in. version.json changes on every deploy so a tab left
+      # open on the old address reloads into the forwarder too.
+      - name: Assemble the Pages forwarder
+        run: |
+          mkdir -p pages-out
+          cp pages-redirect.html pages-out/index.html
+          cp pages-redirect.html pages-out/404.html
+          cp dist/version.json pages-out/version.json
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      # Publish the built site (dist/), NOT the repo root.
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: pages-out
 
   deploy:
     needs: build
