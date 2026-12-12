@@ -22,6 +22,12 @@ def tt(d): return np.arange(int(d * SR)) / SR
 def env(d, a=0.005, r=0.2):
     t = tt(d); e = np.minimum(1, t / max(a, 1e-4)) * np.exp(-t / r); return e
 
+import re
+def word_t(sub, pat, edge='s'):
+    # absolute time of a word (Whisper times mapped onto the voiced span, lipsync.py)
+    l = next(x for x in S['lines'] if sub in x['sub'])
+    w = next((w for w in l.get('words', []) if re.search(pat, w['w'], re.I)), None)
+    return l['t'] + (w[edge] if w else l.get('on', 0))
 def chime():
     out = np.zeros(int(0.9 * SR))
     for k, f in enumerate((1318.5, 1568.0, 2093.0)):
@@ -73,8 +79,12 @@ s = P[2]['start']
 for d in (0.15, 0.7, 1.3, 2.9): put(clink(), s + d)
 put(bandnoise(0.45, 300, 1500) * np.linspace(0.05, 0.25, int(0.45 * SR)), s + 3.2)
 put(chime(), P[4]['start'])
-put(glide(2.0, 600, 1500) * 0.12, P[5]['start'] + 0.3)
-s6 = P[6]['start']; put(riffle(1.4), s6 + 0.2); put(riffle(1.0), s6 + P[6]['dur'] - 1.6)
+# the slide whistle rides the arc: from "That" to the end of "...year" (same cue as anim.js)
+a0, a1 = word_t('thirty-year', r'^that', 's'), word_t('thirty-year', r'year', 'e')
+put(glide(max(0.4, a1 - a0), 600, 1500) * 0.12, a0)
+# calendar riffles ride the flips: "Tuesday" to "2056", then the jump onto "2086" (same cues as anim.js)
+y0, y1, z1 = word_t('Tuesday', r'tuesday', 's'), word_t('Tuesday', r'2056', 's'), word_t('Of 2086', r'2086', 's')
+put(riffle(max(0.3, y1 - y0)), y0); put(riffle(0.35), z1 - 0.35)
 put(chime(), P[7]['start'])
 aqua = next(l for l in S['lines'] if l['sub'] == 'One aqua.'); put(bloop(), aqua['t'] + aqua.get('on', 0) + 0.02)
 put(clink(), P[7]['start'] + 0.5)
