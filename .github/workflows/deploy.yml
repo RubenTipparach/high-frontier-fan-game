@@ -330,7 +330,7 @@ jobs:
           set -e
           for attempt in 1 2 3 4; do
             echo "::group::flyctl deploy (attempt ${attempt}/4)"
-            if flyctl deploy --remote-only --config server/fly.toml --dockerfile server/Dockerfile .; then
+            if flyctl deploy --remote-only --config server/fly.toml --dockerfile server/Dockerfile --build-arg BUILD_SHA="$(git rev-parse --short HEAD)" .; then
               echo "::endgroup::"
               echo "Deploy succeeded on attempt ${attempt}."
               exit 0

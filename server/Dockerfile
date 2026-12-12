@@ -6,6 +6,26 @@
 # from the repo root so this image can COPY both trees. Local dev is
 # unaffected: `node server/index.js` resolves ../data the same way the
 # image's /app/server -> /app/data sibling layout does.
+# ---- Stage 1: the player-facing client (owner 2026-12-12: host the client on
+# Fly, not only GitHub Pages). The same esbuild production build CI runs for
+# Pages (scripts/build.mjs -> dist/), so both hosts serve identical bundles.
+# BUILD_SHA comes from the deploy workflow (--build-arg) and feeds
+# version.json + version-check, so open tabs reload onto each new deploy.
+FROM node:20-slim AS web
+WORKDIR /web
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY index.html 404.html ./
+COPY scripts/build.mjs scripts/build.mjs
+COPY js/ js/
+COPY css/ css/
+COPY assets/ assets/
+COPY data/ data/
+COPY vendor/ vendor/
+ARG BUILD_SHA=dev
+RUN BUILD_SHA="$BUILD_SHA" node scripts/build.mjs
+
+# ---- Stage 2: the API server, which also serves dist/ at /.
 FROM node:20-slim
 
 WORKDIR /app/server
@@ -33,6 +53,8 @@ COPY vendor/ /app/vendor/
 COPY js/ /app/js/
 COPY assets/ /app/assets/
 COPY css/ /app/css/
+# The built client from stage 1 (served at / by index.js).
+COPY --from=web /web/dist /app/dist/
 
 ENV NODE_ENV=production
 ENV PORT=8080

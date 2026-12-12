@@ -12,7 +12,7 @@ import express from 'express';
 import cors from 'cors';
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -177,6 +177,32 @@ app.set('trust proxy', true);
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 for (const dir of ['js', 'data', 'assets', 'vendor', 'css']) {
   app.use('/' + dir, express.static(resolve(REPO_ROOT, dir), { fallthrough: true, maxAge: '5m' }));
+}
+
+// The player-facing CLIENT, served from this same origin (owner 2026-12-12:
+// migrate hosting from GitHub Pages to Fly). server/Dockerfile builds it with
+// scripts/build.mjs into /app/dist. Hashed bundles never change, so they cache
+// for a year; index.html / 404.html / version.json must always be re-fetched or
+// a deploy would not reach open tabs (version-check.js reads version.json).
+// Room / sandbox deep links get 404.html, the same bounce-to-root page GitHub
+// Pages serves for them, so room routing works unchanged. Absent in local dev
+// (no build), where the raw source is served by python -m http.server instead.
+const DIST = resolve(REPO_ROOT, 'dist');
+if (existsSync(resolve(DIST, 'index.html'))) {
+  const noCache = (res) => res.setHeader('Cache-Control', 'no-cache');
+  app.use(express.static(DIST, {
+    index: false,
+    fallthrough: true,
+    setHeaders(res, file) {
+      if (/-[A-Z0-9]{8}\.(js|css)(\.map)?$/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      else if (/\.(html|json)$/.test(file) && !/[\\/](data|vendor)[\\/]/.test(file)) noCache(res);
+      else res.setHeader('Cache-Control', 'public, max-age=300');
+    },
+  }));
+  app.get('/', (_req, res) => { noCache(res); res.sendFile(resolve(DIST, 'index.html')); });
+  app.get(['/room/:code', '/sandbox', '/sandbox/:id', '/lobby', '/rat-frontier'], (_req, res) => {
+    noCache(res); res.sendFile(resolve(DIST, '404.html'));
+  });
 }
 
 // ----- Rate limit (in-memory, per process) -----
