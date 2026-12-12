@@ -39,11 +39,17 @@ export const SOLAR_CELL_BERNAL_ID = 'ber_l5_solar_cell_factory';
 // has none anchored. Shared by the client (rocket.js) and the server (engine.js)
 // so the byte-parity thrust calc agrees. A player holds at most one Solar Cell
 // Bernal, so this is just that card's bonus (Math.max guards against dupes).
-export function solarCellThrustBonus(bernals) {
+//
+// The white face reads "HOME: +1", so it counts only while the Bernal is your
+// Home Bernal (`isHome(bn)`); the purple Solar Cell Lab's "+2" has no HOME
+// prefix and counts anchored anywhere. The flip REPLACES the white face, so the
+// two never add up to +3.
+export function solarCellThrustBonus(bernals, isHome = () => true) {
   let bonus = 0;
   for (const bn of (bernals || [])) {
     if (!bn || !bn.anchored || bn.cardId !== SOLAR_CELL_BERNAL_ID) continue;
     const promoted = !!(bn.promoted || bn.face === 'secondary');
+    if (!promoted && !isHome(bn)) continue;
     bonus = Math.max(bonus, promoted ? 2 : 1);
   }
   return bonus;
