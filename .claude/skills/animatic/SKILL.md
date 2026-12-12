@@ -51,6 +51,16 @@ Generated files (`.cache`, `sets/`, `vo/`, `out/`, `track.wav`, `schedule.json`,
 the schedule), then rewrite the panels in `voices.py`, `anim.js` and `mix.py`, the sets in
 `render_sets.py`, and `storyboard.json`.
 
+**Ring interiors (owner 2026-12-12: "bottom is curved, backdrop and ceiling is not").** A
+Bernal module is a section of the spin ring, so EVERY surface shares one axis (Pale-Blue-Dot's
+`docs/mockups/station-interiors.html` method): sweep one cross-section `[(r, y)]` round the
+axis. Floor = outer radius, ceiling = inner radius, the walls the camera faces are planes of
+constant y between them (bottom edge on the floor arc, top edge on the ceiling arc), with
+chamfers at the corners and pressure-frame collars as the ribs. Build the walls from small
+cells, UV-map them in metres so the plates follow the curve, stand props square to the floor
+(`on_floor` / `on_wall`), and keep frames clear of the windows. `secret-santa/render_sets.py`
+(`sweep_mesh`) is the reference. Never put a flat wall or ceiling against a curved floor.
+
 **Storyboard workflow (episode 2 on):** voice first (`voices.py`, `align.py`,
 `lipsync.py`, `mix.py`) so the strip carries real timings; write `anim.js`; render one key
 frame per panel with `frames.cjs` (frame numbers in `<keys>/keys.json`); build the page

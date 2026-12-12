@@ -35,7 +35,7 @@ def mat(name, color, rough=0.5, metal=0.0, emit=None, strength=1.0):
         b.inputs['Emission Strength'].default_value = strength
     return m
 
-def panel_mat(name, base, seam, scale=2.0, rough=0.45):
+def panel_mat(name, base, seam, scale=2.0, rough=0.45, coord='Object'):
     # wall / floor plates: a brick texture gives panel seams
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -49,7 +49,7 @@ def panel_mat(name, base, seam, scale=2.0, rough=0.45):
     br.inputs['Mortar Size'].default_value = 0.012
     br.offset = 0.0
     tc = nt.nodes.new('ShaderNodeTexCoord')
-    nt.links.new(tc.outputs['Object'], br.inputs['Vector'])
+    nt.links.new(tc.outputs[coord], br.inputs['Vector'])
     nt.links.new(br.outputs['Color'], b.inputs['Base Color'])
     bump = nt.nodes.new('ShaderNodeBump')
     bump.inputs['Strength'].default_value = 0.25
@@ -137,19 +137,71 @@ def render(name):
 # ---------------------------------------------------------------------------------
 # 1. Habitat module interior: curved deck, panelled back wall, a big porthole on the
 #    right with Neptune outside, ceiling light strips, the Sunspot Cube on a shelf left.
+# ---- the module as a section of the spin ring (method: Pale-Blue-Dot
+# docs/mockups/station-interiors.html): one cross-section profile [(r, y)] swept
+# round the spin axis, so the floor (outer radius), the ceiling (inner radius)
+# and the side walls (planes of constant y, whose edges follow both arcs) share
+# one axis. Walls are built from small cells and UV-mapped in metres so the
+# plates follow the curve. Pressure-frame collars at each joint are the ribs.
+import bmesh
+AXZ = 26.0                      # the spin axis runs along y at x = 0, z = AXZ
+RO, RI = 26.0, 19.6             # floor and ceiling radius
+RM = (RO + RI) / 2
+YB, YF = 5.0, -14.6             # back wall (camera faces it) and front wall (behind the camera)
+BEV = 0.7                       # chamfer between floor / ceiling and the walls
+TH0, TH1 = math.radians(-42), math.radians(42)
+# pressure frames (degrees), set in the gaps between the shelf, hatch and porthole
+FRAMES = (-30, -12, 3, 21, 36)
+def rpt(r, y, th):              # ring coordinates to scene
+    return (r * math.sin(th), y, AXZ - r * math.cos(th))
+def sweep_mesh(name, prof, th0, th1, segs, m, closed=False, cells=1):
+    # sweep the polyline prof [(r, y)] from th0 to th1 round the axis; each
+    # profile edge is split into `cells` so long walls bend smoothly too
+    if cells > 1:
+        fine = []
+        for (r0, y0), (r1, y1) in zip(prof, prof[1:]):
+            for c in range(cells):
+                u = c / cells; fine.append((r0 + (r1 - r0) * u, y0 + (y1 - y0) * u))
+        fine.append(prof[-1]); prof = fine
+    me = bpy.data.meshes.new(name); bm = bmesh.new(); rows = []
+    for k in range(segs + 1):
+        th = th0 + (th1 - th0) * k / segs
+        rows.append([bm.verts.new(rpt(r, y, th)) for r, y in prof])
+    vacc = [0.0]
+    for (r0, y0), (r1, y1) in zip(prof, prof[1:]):
+        vacc.append(vacc[-1] + math.hypot(r1 - r0, y1 - y0))
+    uv = bm.loops.layers.uv.new('UVMap')
+    n = len(prof) if closed else len(prof) - 1
+    for k in range(segs):
+        for j in range(n):
+            j1 = (j + 1) % len(prof)
+            f = bm.faces.new((rows[k][j], rows[k + 1][j], rows[k + 1][j1], rows[k][j1]))
+            for lp, (kk, jj) in zip(f.loops, ((k, j), (k + 1, j), (k + 1, j1), (k, j1))):
+                th = th0 + (th1 - th0) * kk / segs
+                lp[uv].uv = (th * RM, vacc[jj] if jj < len(vacc) else vacc[-1])
+    bm.normal_update(); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    o.data.materials.append(m); return o
+def on_floor(o, x, y, lift):
+    # stand an object square to the curved floor at (x, y), its base `lift` above it
+    th = math.asin(max(-1, min(1, x / RO))); o.location = rpt(RO - lift, y, th); o.rotation_euler = (0, -th, 0)
+def on_wall(o, x, h, y):
+    # hang an object on the back wall at height h above the floor, "up" toward the axis
+    th = math.asin(max(-1, min(1, x / RO))); o.location = rpt(RO - h, y, th); o.rotation_euler = (0, -th, 0)
+
 def christmas():
-    # Tinsel garland swagged between the wall ribs, string lights along it, a tree
-    # on the crate. The bulbs are emissive: they light the room themselves.
+    # Tinsel swagged between the pressure frames under the ceiling arc, string
+    # lights along it (emissive: they light the room), a tree on the crate.
     tinsel = mat('tinsel', (0.95, 0.72, 0.2), 0.25, 1.0)
-    xs = [-8.5, -4.6, -0.8, 1.6, 7.6]
     curve = bpy.data.curves.new('garland', 'CURVE'); curve.dimensions = '3D'
     curve.bevel_depth = 0.07; curve.bevel_resolution = 3
     sp = curve.splines.new('POLY'); pts = []
-    for a, b in zip(xs, xs[1:]):
+    frames = [math.radians(d) for d in FRAMES]
+    for a, b in zip(frames, frames[1:]):
         for k in range(12):
             u = k / 12
-            pts.append((a + (b - a) * u, 4.55, 5.3 - 0.55 * math.sin(math.pi * u)))
-    pts.append((xs[-1], 4.55, 5.3))
+            pts.append(rpt(RI + 0.7 + 0.55 * math.sin(math.pi * u), YB - 0.35, a + (b - a) * u))
+    pts.append(rpt(RI + 0.7, YB - 0.35, frames[-1]))
     sp.points.add(len(pts) - 1)
     for p_, c in zip(sp.points, pts): p_.co = (*c, 1)
     g = bpy.data.objects.new('garland', curve); bpy.context.scene.collection.objects.link(g)
@@ -158,66 +210,71 @@ def christmas():
     for k, c in enumerate(pts[::3]):
         bpy.ops.mesh.primitive_uv_sphere_add(radius=0.09, location=(c[0], c[1] - 0.06, c[2] - 0.12))
         bpy.context.object.data.materials.append(mat(f'bulb{k}', cols[k % 4], emit=cols[k % 4], strength=14))
-    # the tree on the crate: three cones and a star
     green = mat('tree', (0.06, 0.32, 0.12), 0.6)
-    for k, (r, h, z) in enumerate(((0.55, 0.8, 1.45), (0.42, 0.7, 1.85), (0.28, 0.55, 2.2))):
-        bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=r, depth=h, location=(7.0, 3.4, z))
+    for r, h, z in ((0.55, 0.8, 1.45), (0.42, 0.7, 1.85), (0.28, 0.55, 2.2)):
+        bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=r, depth=h); on_floor(bpy.context.object, 7.0, 3.4, z)
         bpy.context.object.data.materials.append(green)
-    bpy.ops.mesh.primitive_ico_sphere_add(radius=0.12, location=(7.0, 3.4, 2.55))
+    bpy.ops.mesh.primitive_ico_sphere_add(radius=0.12); on_floor(bpy.context.object, 7.0, 3.4, 2.55)
     bpy.context.object.data.materials.append(mat('star', (1, 0.85, 0.3), emit=(1, 0.8, 0.25), strength=20))
     for k, (dx, z) in enumerate(((-0.25, 1.4), (0.3, 1.6), (-0.15, 1.95), (0.2, 2.1))):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.07, location=(7.0 + dx, 3.0, z))
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.07); on_floor(bpy.context.object, 7.0 + dx, 3.0, z)
         bpy.context.object.data.materials.append(mat(f'bauble{k}', cols[k % 4], 0.2, 0.6))
 
 def interior(name='interior', close=False, festive=True):
     sc = reset()
     starry_world(1.0)
-    wall = panel_mat('wall', (0.55, 0.52, 0.46), (0.2, 0.19, 0.17), scale=1.4)
-    deck = panel_mat('deck', (0.26, 0.25, 0.24), (0.1, 0.1, 0.1), scale=0.8, rough=0.55)
+    wall = panel_mat('wall', (0.55, 0.52, 0.46), (0.2, 0.19, 0.17), scale=0.45, coord='UV')
+    deck = panel_mat('deck', (0.26, 0.25, 0.24), (0.1, 0.1, 0.1), scale=0.8, rough=0.55, coord='UV')
+    ceil = panel_mat('ceil', (0.5, 0.48, 0.44), (0.18, 0.17, 0.16), scale=0.5, coord='UV')
     rib = mat('rib', (0.62, 0.62, 0.64), 0.35, 0.6)
     dark = mat('frame', (0.07, 0.07, 0.08), 0.3, 0.8)
     glow = mat('strip', (1, 1, 1), emit=(1.0, 0.85, 0.62), strength=8)
     cube = mat('cube', (0.95, 0.72, 0.15), 0.4)
-
-    # curved deck: the inside of a big drum (the Bernal's spin floor)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=256, radius=26, depth=22, end_fill_type='NOTHING', location=(0, -4, 26), rotation=(math.radians(90), 0, 0))
-    floor = bpy.context.object
-    floor.data.materials.append(deck)
-    bpy.ops.object.shade_smooth()
-    # back wall with a round porthole cut through it
-    bpy.ops.mesh.primitive_cube_add(location=(0, 5, 3), scale=(12, 0.15, 4))
-    back = bpy.context.object
-    back.data.materials.append(wall)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=1.55, depth=2, location=(4.6, 5, 3.15), rotation=(math.radians(90), 0, 0))
-    hole = bpy.context.object
-    bo = back.modifiers.new('hole', 'BOOLEAN'); bo.object = hole; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
-    bpy.context.view_layer.objects.active = back
-    bpy.ops.object.modifier_apply(modifier='hole')
-    bpy.data.objects.remove(hole)
-    bpy.ops.mesh.primitive_torus_add(major_radius=1.6, minor_radius=0.18, location=(4.6, 4.82, 3.15), rotation=(math.radians(90), 0, 0))
-    bpy.context.object.data.materials.append(dark)
-    bpy.ops.object.shade_smooth()
+    segs = 168
+    # the swept shell: floor, chamfers, ceiling
+    sweep_mesh('floor', [(RO - BEV, YB), (RO, YB - BEV), (RO, YF + BEV), (RO - BEV, YF)], TH0, TH1, segs, deck, cells=8)
+    sweep_mesh('ceiling', [(RI + BEV, YF), (RI, YF + BEV), (RI, YB - BEV), (RI + BEV, YB)], TH0, TH1, segs, ceil, cells=8)
+    # side walls: annular sectors at y = YB / YF, bottom edge on the floor arc,
+    # top edge on the ceiling arc; the porthole is cut through the back one
+    for yy, nm in ((YB, 'back'), (YF, 'front')):
+        o = sweep_mesh(nm, [(RO - BEV, yy), (RI + BEV, yy)], TH0, TH1, segs, wall, cells=12)
+        so = o.modifiers.new('solid', 'SOLIDIFY'); so.thickness = 0.3; so.offset = 0
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='solid')
+        if nm == 'back':
+            bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=1.55, depth=3, location=(4.6, YB, 3.15), rotation=(math.radians(90), 0, 0))
+            hole = bpy.context.object
+            bo = o.modifiers.new('hole', 'BOOLEAN'); bo.object = hole; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
+            bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='hole')
+            bpy.data.objects.remove(hole)
+    # porthole frame + bolts
+    bpy.ops.mesh.primitive_torus_add(major_radius=1.6, minor_radius=0.18, location=(4.6, YB - 0.18, 3.15), rotation=(math.radians(90), 0, 0))
+    bpy.context.object.data.materials.append(dark); bpy.ops.object.shade_smooth()
     for i in range(12):
         a = i * math.tau / 12
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.06, depth=0.08, location=(4.6 + 1.6 * math.cos(a), 4.66, 3.15 + 1.6 * math.sin(a)), rotation=(math.radians(90), 0, 0))
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.06, depth=0.08, location=(4.6 + 1.6 * math.cos(a), YB - 0.34, 3.15 + 1.6 * math.sin(a)), rotation=(math.radians(90), 0, 0))
         bpy.context.object.data.materials.append(rib)
-    # ribs and ceiling
-    for x in (-8.5, -4.6, -0.8, 1.6, 7.6):
-        box('rib', (x, 4.75, 3.1), (0.28, 0.35, 6.4), rib)
-    box('ceiling', (0, -4, 6.25), (26, 22, 0.3), wall)
-    # enclosed: side walls and a wall behind the camera (owner 2026-12-12). The
-    # porthole glass is the only opening to space.
-    for x in (-11.6, 11.6):
-        box('side', (x, -4, 3.2), (0.3, 22, 6.6), wall)
-    box('front', (0, -14.6, 3.2), (24, 0.3, 6.6), wall)
-    for x in (-6, 0, 6):
-        box('strip', (x, 2.5, 6.05), (3.2, 0.35, 0.06), glow)
-    # shelf + Sunspot Cube (left)
-    box('shelf', (-7.2, 4.5, 1.9), (1.8, 0.7, 0.12), rib)
-    box('sunspot', (-7.2, 4.4, 2.22), (0.5, 0.5, 0.5), cube)
-    # a crate and a hatch for set dressing
-    box('hatch', (-2.6, 4.82, 1.55), (1.7, 0.12, 2.6), mat('hatch', (0.5, 0.52, 0.56), 0.4, 0.5))
-    box('crate', (7.0, 3.4, 0.6), (1.1, 1.1, 1.0), mat('crate', (0.66, 0.36, 0.14), 0.7))
+    # pressure-frame collars every 10 degrees, 0.22 proud all round the section:
+    # hoops across floor, ceiling and both walls
+    e = 0.22
+    collar = [(RO - BEV - 0.02, YB - 0.16), (RO - e, YB - BEV), (RO - e, YF + BEV), (RO - BEV - 0.02, YF + 0.16),
+              (RI + BEV + 0.02, YF + 0.16), (RI + e, YF + BEV), (RI + e, YB - BEV), (RI + BEV + 0.02, YB - 0.16)]
+    for d in FRAMES:
+        a = math.radians(d)
+        sweep_mesh(f'collar{d}', collar, a - 0.007, a + 0.007, 1, rib, closed=True)
+    # ceiling lamps: strips running ALONG the ring, so they follow its curve
+    bays = list(zip(FRAMES, FRAMES[1:]))
+    for yy in (-6.0, 0.5):
+        for a, b in bays:
+            sweep_mesh(f'lamp{a}_{yy}', [(RI + 0.05, yy - 0.3), (RI + 0.05, yy + 0.3)], math.radians(a + 2.5), math.radians(b - 2.5), 8, glow)
+    # dressing, square to the floor: shelf + Sunspot Cube, hatch, crate
+    bpy.ops.mesh.primitive_cube_add(scale=(0.9, 0.35, 0.06)); on_wall(bpy.context.object, -7.2, 1.9, YB - 0.5)
+    bpy.context.object.data.materials.append(rib)
+    bpy.ops.mesh.primitive_cube_add(scale=(0.25, 0.25, 0.25)); on_wall(bpy.context.object, -7.2, 2.22, YB - 0.55)
+    bpy.context.object.data.materials.append(cube)
+    bpy.ops.mesh.primitive_cube_add(scale=(0.85, 0.06, 1.3)); on_wall(bpy.context.object, -2.6, 1.45, YB - 0.2)
+    bpy.context.object.data.materials.append(mat('hatch', (0.5, 0.52, 0.56), 0.4, 0.5))
+    bpy.ops.mesh.primitive_cube_add(scale=(0.55, 0.55, 0.5)); on_floor(bpy.context.object, 7.0, 3.4, 0.5)
+    bpy.context.object.data.materials.append(mat('crate', (0.66, 0.36, 0.14), 0.7))
     if festive:
         christmas()
     # Neptune outside the porthole. The sun lights ONLY Neptune (light linking):
@@ -231,9 +288,13 @@ def interior(name='interior', close=False, festive=True):
     sl = sun((-0.5, 1, 0.2), 3.0)
     sl.light_linking.receiver_collection = outside
     sl.light_linking.blocker_collection = outside
-    # interior fill
-    bpy.ops.object.light_add(type='AREA', location=(0, 0, 5.6))
-    a = bpy.context.object; a.data.energy = 320; a.data.size = 10; a.data.color = (1, 0.86, 0.68)
+    # each lamp casts its own light: area lights just under the strips
+    for yy in (-6.0, 0.5):
+        for a, b in bays:
+            th = math.radians((a + b) / 2)
+            bpy.ops.object.light_add(type='AREA', location=rpt(RI + 0.25, yy, th))
+            l = bpy.context.object; l.data.energy = 45; l.data.size = 1.0; l.data.color = (1, 0.86, 0.68)
+            l.rotation_euler = (0, -th, 0)
     bpy.ops.object.light_add(type='POINT', location=(4.6, 3.5, 3.2))
     p = bpy.context.object; p.data.energy = 120; p.data.color = (0.45, 0.62, 1.0)
     if close:
