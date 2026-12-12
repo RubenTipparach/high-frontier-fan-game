@@ -18,9 +18,10 @@ trigger a deploy.
 
 ## The order of work (each step waits for the owner)
 
-1. **Script.** A two-hander with two colonists from `data/colonists.js` (Duke = Botany Bay
-   Convicts, Anselm = Vatican Observers). Topical, short, punchy; one-minute target. The
-   owner asked for "something current" over game-rules jokes.
+1. **Script.** A two-hander with two colonists from `data/colonists.js` whose card has a
+   kit look in `colonist-art-traced.mjs`. Topical, short, punchy; one-minute target. The
+   owner asked for "something current" over game-rules jokes, then "something else than
+   IT", and a different pair of colonists each episode (see Episodes).
 2. **Storyboard** as a published Artifact page (owner approves before anything moves):
    timing strip, one 16:9 frame per panel, shot / action / dialogue in screenplay type /
    sound / voice direction, cast with voice notes, sound palette, subtitle style. Frames
@@ -41,11 +42,26 @@ trigger a deploy.
 | `<episode>/lipsync.py` | Voiced span (on / off) from energy, Whisper word times mapped onto it, and a mouth shape per frame. |
 | `<episode>/mix.py` | Synthesized sound track (room tone, effects, plucked bass) + VO, `track.wav`; `ends.json` (cut, end). |
 | `<episode>/anim.js` + `index.html` | The picture: plates, puppets, gags, camera, subtitles, both aspect ratios. |
-| `<episode>/storyboard-figs.mjs` | The posed puppets for the storyboard page. |
+| `storyboard.py <episode> <keyframes> <out.html>` | The storyboard page: one key frame per panel rendered by the episode's own `anim.js` (so the board is exactly what animates), timings + dialogue from `schedule.json`, shot / action / sound / voice notes, cast and sound palette from `<episode>/storyboard.json`. Episode 2 on. |
+| `<episode>/storyboard-figs.mjs` | Episode 1 only: posed puppets for its hand-built storyboard page. |
 
 Generated files (`.cache`, `sets/`, `vo/`, `out/`, `track.wav`, `schedule.json`,
-`ends.json`) are git-ignored. A new episode: copy `return-to-office/`, rewrite `PANELS` in
-`voices.py`, the panel functions in `anim.js` and `mix.py`, and the sets.
+`ends.json`) are git-ignored. A new episode: copy `secret-santa/` (the cleaner template:
+`voices.py` takes `(min length, lead, tail, lines)` per panel and stores the spoken text in
+the schedule), then rewrite the panels in `voices.py`, `anim.js` and `mix.py`, the sets in
+`render_sets.py`, and `storyboard.json`.
+
+**Storyboard workflow (episode 2 on):** voice first (`voices.py`, `align.py`,
+`lipsync.py`, `mix.py`) so the strip carries real timings; write `anim.js`; render one key
+frame per panel with `frames.cjs` (frame numbers in `<keys>/keys.json`); build the page
+with `storyboard.py`; publish it as an Artifact for sign-off.
+
+## Episodes
+
+| # | Folder | Cast | Notes |
+|---|---|---|---|
+| 1 | `return-to-office/` | Duke (Botany Bay Convicts), Anselm (Vatican Observers) | Return-to-office email at Neptune. 1:16. |
+| 2 | `secret-santa/` | Vee (VR Simulcasters), Malcolm (Malcolm) | Livestreamed Secret Santa; festive module set. About 0:38. The owner asked for a non-IT topic and different characters than episode 1. |
 
 ## Rules the owner set (do not relearn them)
 

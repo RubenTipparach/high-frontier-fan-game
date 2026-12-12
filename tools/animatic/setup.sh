@@ -12,7 +12,9 @@ fi
 VIRTUAL_ENV="$C/venv" uv pip install -q bpy piper-tts numpy faster-whisper
 cd "$C/voices"
 for v in en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium \
-         en/en_GB/alan/medium/en_GB-alan-medium; do
+         en/en_GB/alan/medium/en_GB-alan-medium \
+         en/en_US/amy/medium/en_US-amy-medium \
+         en/en_US/joe/medium/en_US-joe-medium; do
   b=$(basename "$v")
   [ -s "$b.onnx" ] || curl -sSL -o "$b.onnx" "https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.onnx"
   [ -s "$b.onnx.json" ] || curl -sSL -o "$b.onnx.json" "https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.onnx.json"
