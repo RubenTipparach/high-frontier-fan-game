@@ -144,14 +144,15 @@ def render(name):
 # one axis. Walls are built from small cells and UV-mapped in metres so the
 # plates follow the curve. Pressure-frame collars at each joint are the ribs.
 import bmesh
-AXZ = 26.0                      # the spin axis runs along y at x = 0, z = AXZ
-RO, RI = 26.0, 19.6             # floor and ceiling radius
+AXZ = 44.0                      # the spin axis runs along y at x = 0, z = AXZ
+RO, RI = 44.0, 37.6             # floor and ceiling radius (owner: less curvature than r 26)
 RM = (RO + RI) / 2
 YB, YF = 5.0, -14.6             # back wall (camera faces it) and front wall (behind the camera)
 BEV = 0.7                       # chamfer between floor / ceiling and the walls
-TH0, TH1 = math.radians(-42), math.radians(42)
-# pressure frames (degrees), set in the gaps between the shelf, hatch and porthole
-FRAMES = (-30, -12, 3, 21, 36)
+TH0, TH1 = math.radians(-34), math.radians(34)
+# pressure frames (degrees), set by where they meet the floor, in the gaps between
+# the shelf, hatch and porthole
+FRAMES = tuple(math.degrees(math.asin(x / RO)) for x in (-13.0, -5.4, 1.4, 9.3, 15.3))
 def rpt(r, y, th):              # ring coordinates to scene
     return (r * math.sin(th), y, AXZ - r * math.cos(th))
 def sweep_mesh(name, prof, th0, th1, segs, m, closed=False, cells=1):
@@ -260,12 +261,13 @@ def interior(name='interior', close=False, festive=True):
               (RI + BEV + 0.02, YF + 0.16), (RI + e, YF + BEV), (RI + e, YB - BEV), (RI + BEV + 0.02, YB - 0.16)]
     for d in FRAMES:
         a = math.radians(d)
-        sweep_mesh(f'collar{d}', collar, a - 0.007, a + 0.007, 1, rib, closed=True)
+        sweep_mesh(f'collar{d:.0f}', collar, a - 0.18 / RO, a + 0.18 / RO, 1, rib, closed=True)
     # ceiling lamps: strips running ALONG the ring, so they follow its curve
     bays = list(zip(FRAMES, FRAMES[1:]))
     for yy in (-6.0, 0.5):
         for a, b in bays:
-            sweep_mesh(f'lamp{a}_{yy}', [(RI + 0.05, yy - 0.3), (RI + 0.05, yy + 0.3)], math.radians(a + 2.5), math.radians(b - 2.5), 8, glow)
+            gap = 1.2 / RI   # lamps stop 1.2 m short of each frame
+            sweep_mesh(f'lamp{a:.0f}_{yy}', [(RI + 0.05, yy - 0.3), (RI + 0.05, yy + 0.3)], math.radians(a) + gap, math.radians(b) - gap, 8, glow)
     # dressing, square to the floor: shelf + Sunspot Cube, hatch, crate
     bpy.ops.mesh.primitive_cube_add(scale=(0.9, 0.35, 0.06)); on_wall(bpy.context.object, -7.2, 1.9, YB - 0.5)
     bpy.context.object.data.materials.append(rib)

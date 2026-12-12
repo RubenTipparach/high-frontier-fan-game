@@ -18,6 +18,12 @@ while [ $# -gt 0 ]; do case "$1" in --sets) SETS=1 ;; --only) ONLY="$2"; shift ;
 if [ $SETS = 1 ] || [ ! -s "$EP/sets/interior.jpg" ]; then
   "$PY" "$EP/render_sets.py" "$EP/sets"
 fi
+# sets ported from Pale-Blue-Dot's station mockup (station/README in the skill)
+if [ -f "$EP/station/shots.json" ]; then
+  for n in $(python3 -c "import json; print(' '.join(json.load(open('$EP/station/shots.json'))))"); do
+    if [ $SETS = 1 ] || [ ! -s "$EP/sets/$n.jpg" ]; then "$HERE/station/sets.sh" "$EP" "$n"; fi
+  done
+fi
 "$PY" "$EP/voices.py"
 "$PY" "$EP/align.py"
 "$PY" "$EP/lipsync.py"

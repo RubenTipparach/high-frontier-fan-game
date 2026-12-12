@@ -43,7 +43,7 @@ function wire(x, y, t) {
   const a = t * 140;
   return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})"><path d="M-9 0 C-5 -5 -2 5 2 0 S7 -4 9 1" fill="none" stroke="#e05a2a" stroke-width="1.3" stroke-linecap="round"/><circle cx="-9" cy="0" r="1.1" fill="#c9ced8"/></g>`;
 }
-function tinsel(t) {   // a strand of tinsel drifting through the module
+function tinsel(t) {   // a strand of tinsel drifting through the hall
   const x = (t * 9) % 380 - 30, y = 40 + Math.sin(t * 0.8) * 10;
   return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(Math.sin(t) * 25)})"><path d="M-14 0 Q-7 -4 0 0 T14 0" fill="none" stroke="#f2c94c" stroke-width="2.2" stroke-dasharray="1.4 1" opacity=".9"/></g>`;
 }

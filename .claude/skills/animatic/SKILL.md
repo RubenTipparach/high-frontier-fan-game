@@ -36,6 +36,7 @@ trigger a deploy.
 | `setup.sh` | One-time: Python 3.11 env in `.cache/venv` (uv) with `bpy` (Blender 5), `piper-tts`, `numpy`, `faster-whisper`; downloads the two Piper voices to `.cache/voices`. |
 | `build.sh <episode> [--sets] [--only wide/vertical]` | Everything below in order, outputs `<episode>/out/<episode>-wide.mp4` and `-vertical.mp4`. About 3 min with sets cached, plus about 5 min when the sets render. |
 | `frames.cjs` | Headless Chromium frame renderer: loads the episode page, calls `renderFrame(t)` per frame, JPEG per frame. `VERT=1` for 1080 x 1920. |
+| `station/` | Sets ported from Pale-Blue-Dot's station mockup (see below). |
 | `<episode>/render_sets.py` | Blender (Cycles, CPU) sets: one function per set, `render(name)` to `sets/<name>.jpg` at 1280 x 720. |
 | `<episode>/voices.py` | The SCRIPT: `PANELS = [(board start, board end, [(speaker, subtitle, spoken text)])]`. Piper voices each line; panels stretch to fit the read; writes `vo/*.wav` and `schedule.json`. |
 | `<episode>/align.py` | faster-whisper word timestamps per clip. |
@@ -50,6 +51,32 @@ Generated files (`.cache`, `sets/`, `vo/`, `out/`, `track.wav`, `schedule.json`,
 `voices.py` takes `(min length, lead, tail, lines)` per panel and stores the spoken text in
 the schedule), then rewrite the panels in `voices.py`, `anim.js` and `mix.py`, the sets in
 `render_sets.py`, and `storyboard.json`.
+
+**Station sets from Pale-Blue-Dot (owner 2026-12-12: "Port over my station ... so we can use
+various scenes from it").** The owner's `pale-blue-dot` repo has a three.js station mockup
+(`docs/mockups/station-interiors.html`). It has ring rooms with gravity (lift lobby, gym,
+theater, dining hall, medical bay, botany, restroom, showers, sleeping quarters), zero-g
+modules (lab, servers, maintenance, life support, comms, bridge, telescope, docking, EVA,
+stowage, nodes) and the station exterior. `tools/animatic/station/` turns those rooms into
+pre-rendered sets:
+- `export.cjs` serves a patched copy of the page, using request interception, so nothing in
+  that repo changes. It saves each room as `.glb` with three.js's GLTFExporter, and the
+  mockup's camera rides along.
+- `render_station.py` imports a room into Blender and makes the unlit lamp faces real
+  emitters. It rescales the lamps, adds stars, and turns the room so shots are written in
+  room metres: x across, y along, z up, origin on the floor under the mockup camera. Shot
+  options:
+  - `cam` / `at` / `lens`;
+  - `clear: [[x, y, r]]` lifts floor furniture out where the puppets stand;
+  - `festive` adds tinsel, string lights and trees, standing on the ring floor by ray cast;
+  - `top: [x0, y0, x1, y1, zc]` renders an ortho plan for finding shots;
+  - `px`: closest or linear, for the 64 px tiles.
+- `sets.sh <episode> [names]` renders `<episode>/station/shots.json` to `<episode>/sets/`.
+  Clone pale-blue-dot next to this repo, or set `PBD`.
+
+Framing for the puppets: their feet sit on the 89% line and they stand about 60% of frame
+height. So a camera at 1.1 m, level, lens 18, puts them 2.5 m out. Find a spot with open
+floor there in the `top` plan, or `clear` it.
 
 **Ring interiors (owner 2026-12-12: "bottom is curved, backdrop and ceiling is not").** A
 Bernal module is a section of the spin ring, so EVERY surface shares one axis (Pale-Blue-Dot's
