@@ -1716,11 +1716,14 @@ export function getActiveThrusterStats(overrideId) {
     // + modify this thruster (rules 1+2), so it already excludes idle generators
     // (not in the chain) and post-reactor generators - scanning it is safe and
     // avoids the old "idle solar generator flips the thruster" bug.
+    // Any solar card in that chain counts, a solar REACTOR included (the D-D
+    // Fusion Magneto-Inertial; player report 2026-12-07), not only a solar
+    // gen-electric supplier.
     if (!isGwThruster) for (const cid of chain.modifierChain) {
       const cslot = _stack.find((s) => s.id === cid);
       const sc = cslot ? cardForSlot(cslot) : cardById(cid);
       const scf = cslot ? installedFace(cslot) : (sc ? activeFace(sc) : null);
-      if (sc && scf && faceHasSolar(scf) && (scf.supplies || []).includes('gen-electric')) {
+      if (sc && scf && faceHasSolar(scf)) {
         solarDriven = true;
         solarSource = sc.name;
         break;

@@ -212,7 +212,8 @@ function fillRadStat(el, printed, cardId) {
   el.append(was, now);
 }
 
-// The M4 augmentation chits a Crew card carries, clipped to its right edge.
+// The M4 augmentation chits a Crew card (or, with M2, a Colonist) carries,
+// clipped to its right edge.
 // Hover fades a chit to half so the card shows through, and the tip says what
 // that side does (owner 2026-11-18).
 function addAugChits(el, card) {
@@ -359,6 +360,8 @@ export function renderCard(card, { type, supplied, onSupportClick, face, radSide
     el.dataset.rotated = (initSide === 'heavy') ? '1' : '0';
   }
 
+  // With M2 an augmentation chit rides a Colonist (4C4): draw it there too.
+  if (card.type === 'colonist') addAugChits(el, card);
   addSirenMark(el, card.srcId || card.id);
   attachTipsTo(el);
   return el;

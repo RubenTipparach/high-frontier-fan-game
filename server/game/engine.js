@@ -3922,18 +3922,19 @@ function activeNetThrust(rocket, powersat = false, solarBonus = 0, powersatFutur
   // null-solar zone (Neptune outward) kills solar thrust entirely.
   let solarDriven = faceHasSolar(f);
   if (!solarDriven) {
-    // Mirror of rocket.js: solar-driven when any generator in the RESOLVED
-    // modifier chain is a solar electric generator, INCLUDING a multi-hop chain
-    // (thruster -> pulse generator -> solar electric generator). The old
-    // check only saw the thruster's DIRECT electric supplier, missing a solar
-    // generator at depth 2. modifierChain already excludes idle + post-reactor
-    // generators, so scanning it keeps the "idle solar generator" guard.
+    // Mirror of rocket.js: solar-driven when any card in the RESOLVED modifier
+    // chain (the first reactor and the generators before it) shows the solar
+    // symbol - a solar electric generator, or a solar REACTOR such as the D-D
+    // Fusion Magneto-Inertial (player report 2026-12-07: an earlier version
+    // only accepted a solar card that supplied gen-electric, so a solar reactor
+    // never shifted thrust). modifierChain already excludes idle + post-reactor
+    // cards, so an idle solar card still does not count.
     if (!isGwThruster) for (const cid of chain.modifierChain) {
       const s = rocket.stack.find((x) => x.id === cid);
       const c = s && PATENTS_BY_ID[s.id];
       if (!c) continue;
       const cf = slotFace(s, c);
-      if (faceHasSolar(cf) && (cf.supplies || []).includes('gen-electric')) { solarDriven = true; break; }
+      if (faceHasSolar(cf)) { solarDriven = true; break; }
     }
   }
   if (solarDriven) {
@@ -5874,7 +5875,7 @@ function applyMove(state, op, player) {
   const powersat = hasPowersat(state, player);   // +1 push thrust + Safe Factory-Assist
   // Push thrust also arrives from a rival ESA's beam (thrust only, no assist).
   const powersatPush = powersatPushFor(state, player);
-  const solarBonus = solarCellThrustBonus(player.bernals);   // anchored Solar Cell Bernal: +1/+2 to solar craft
+  const solarBonus = solarCellThrustBonus(player.bernals, isHomeBernal);   // anchored Solar Cell Bernal: +1/+2 to solar craft
   const powersatFutureBonus = hasFutureEffect(player, 'powersatPlus2') ? 2 : 0;   // MASS BEAM Future
   const perBurn = thrusterFuelPerBurn(player.rocket, playerCrewReactorKinds(player));            // fuel steps per burn
   const dryMass = rocketDryMass(player.rocket.stack.reduce((mm, s) => mm + slotMass(s), 0));
@@ -8342,10 +8343,7 @@ function applyLoadFreighterWater(state, op, player) {
   if (fr.siteId !== outpost.siteId && !elevatorColocated(state, fr.siteId, outpost.siteId)) {
     return fail('not_colocated');
   }
-  if (freighterFactoryOnly(player)) {
-    const frSite = fr.siteId;
-    if (!(frSite && state.factories && state.factories[frSite])) return fail('factory_only');
-  }
+  if (freighterFactoryOnly(player) && !factoryLoadingSite(state, fr.siteId)) return fail('factory_only');
   const want = Math.floor(Number(op.amount));
   if (!Number.isFinite(want) || want <= 0) return fail('bad_amount');
   const stack = fr.stack = fr.stack || [];
@@ -8397,10 +8395,7 @@ function applyTransferFuelCard(state, op, player) {
   let amt = Math.min(want, have);
   if (to === 'freighter') {
     if (!player.freighter) return fail('no_freighter');
-    if (freighterFactoryOnly(player)) {
-      const frSite = player.freighter.siteId;
-      if (!(frSite && state.factories && state.factories[frSite])) return fail('factory_only');
-    }
+    if (freighterFactoryOnly(player) && !factoryLoadingSite(state, player.freighter.siteId)) return fail('factory_only');
     const aboard = dstArr.reduce((m, s) => m + slotMass(s), 0);
     const room = Math.max(0, freighterLoadLimit(player) - aboard);
     amt = Math.min(amt, room);
@@ -8606,6 +8601,16 @@ function freighterFactoryOnly(player) {
   const fd = card.faces && card.faces[face];
   if (fd && fd.factoryOnly != null) return !!fd.factoryOnly;
   return !!card.factoryOnly;
+}
+// Where a Factory-Loading-Only freighter may take on cargo (1B3b): a Factory,
+// or (Module 2) an Anchored Bernal that is not in its Home Orbit (scarce water
+// around Earth). Any player's Factory or Bernal, like the Factory always was.
+function factoryLoadingSite(state, siteId) {
+  if (!siteId) return false;
+  if (state.factories && state.factories[siteId]) return true;
+  if (!state.m2) return false;
+  return (state.players || []).some((p) => (p.bernals || []).some((bn) => bn && bn.anchored
+    && String(bn.siteId) === String(siteId) && !isHomeBernal(bn)));
 }
 // A BUILT Space Elevator joins its two ends into ONE location for cargo transfer
 // (rule 1B9): cards (and water FTs) move between the ends as if colocated. It is
@@ -8874,8 +8879,15 @@ function applyTransfer(state, op, player) {
       // forming the rocket at a new site would teleport the fuel. Dump or
       // transfer the fuel out first, then the rocket can re-form anywhere.
       const rSite = player.rocket.siteId == null ? null : player.rocket.siteId;
+      // Between two places the Aqua Bank reaches (your home - LEO, or Cordelia
+      // for a Siren - and your anchored Home Bernals) the fuel is bank water, so
+      // the empty rocket may re-form at either (user 2026-12-11: pick LEO or the
+      // Home Bernal for the new rocket).
+      const bankAt = (s) => s === homeStackSite(player) || (s === leoSlug() && homeStackSite(player) == null)
+        || siteIsRefuelDepot(player, s);
       if (rSite !== otherSite && !elevatorColocated(state, rSite, otherSite)) {
-        return fail('rocket_fuel_locked');
+        if (!(bankAt(rSite) && bankAt(otherSite))) return fail('rocket_fuel_locked');
+        player.rocket.siteId = otherSite;
       }
       // colocated: the rocket re-forms in place, siteId unchanged (no teleport).
     } else {
@@ -8924,10 +8936,7 @@ function applyTransfer(state, op, player) {
     if (aboardMass + incomingMass > limit) return fail('load_limit', { limit, aboardMass, incomingMass });
     // Factory-Loading-Only freighters can only take on cargo at a Factory (1B):
     // the freighter's site must hold a factory.
-    if (freighterFactoryOnly(player)) {
-      const frSite = player.freighter.siteId;
-      if (!(frSite && state.factories && state.factories[frSite])) return fail('factory_only');
-    }
+    if (freighterFactoryOnly(player) && !factoryLoadingSite(state, player.freighter.siteId)) return fail('factory_only');
   }
 
   // ...and the ROCKET has its own limit: the fuel strip's MAX DRY MASS. Same
@@ -10289,7 +10298,7 @@ function applySetBernalFigure(state, op, player) {
 // A Home Bernal = an ANCHORED Bernal that is the crew's home: the GEO Elevator
 // Bernal anchored at GEO (by card identity), or any Bernal anchored at a site
 // the admin flagged as a Home Bernal anchor.
-function isHomeBernal(bn) {
+export function isHomeBernal(bn) {
   if (!bn || !bn.anchored) return false;
   // V9 Sirens: home orbits are scoped by species, so "is this space a home
   // orbit" is no longer a question the MAP alone can answer - it depends on who
@@ -12978,6 +12987,8 @@ function applyDirtRefuel(state, op, player) {
 // bank: zones-from-Earth x2, +1 if the site number is over 7. Spends the
 // turn's operation. op = { siteId, letter, cardId }.
 function applyDelivery(state, op, player) {
+  // I9 is a "No Module 1" rule: with M1 the Freighters do the hauling.
+  if (state.m1) return fail('delivery_m1');
   const siteId = String(op.siteId || '');
   const letter = String(op.letter || '');
   const cardId = String(op.cardId || '');
@@ -12994,10 +13005,9 @@ function applyDelivery(state, op, player) {
   if (idx < 0) return fail('not_in_outpost');
   const slot = outpost.cards[idx];
   const dcard = PATENTS_BY_ID[cardId];
-  // Only a BLACK-side good delivers. The black face is SECONDARY for most cards
-  // but PRIMARY for GW thrusters / Freighters, so read it off the card type
-  // (a hard-coded 'secondary' here wrongly rejected a black GW thruster).
-  if (slot.face !== blackSideFace(dcard)) return fail('not_black_side');
+  // A patent card on EITHER side delivers (house rule, user 2026-12-08; I9 names
+  // a Black-Side card). Crew, Colonists and contracts do not ship as goods.
+  if (!dcard) return fail('not_deliverable');
   const zones = zonesFromEarth(site.solarZone);
   const cost = zones * 2 + (nodeSizeNumber(siteId) > 7 ? 1 : 0);
   const have = outpostWater(outpost);
@@ -13009,9 +13019,7 @@ function applyDelivery(state, op, player) {
   if (payIdx < 0) return fail('not_in_outpost');
   outpost.cards.splice(payIdx, 1);
   player.leo = player.leo || [];
-  // Preserve the card's black face (primary for GW / freighter, secondary else)
-  // so it lands in LEO as the same black good, not flipped to its purple side.
-  // Whole slot, so a delivered radiator keeps the side it deployed on (radSide)
+  // The card keeps its side (white or black) on the way to LEO. Whole slot, so a delivered radiator keeps the side it deployed on (radSide)
   // and nothing else silently drops on the way to LEO.
   player.leo.push({ ...slot, kind: slot.kind || 'patent', face: slot.face });
   player.opsRemaining -= 1;
@@ -13997,7 +14005,7 @@ function bestBigThruster(state, player) {
   const rocket = player && player.rocket;
   if (!rocket || !Array.isArray(rocket.stack)) return null;
   const powersat = hasPowersat(state, player);
-  const solarBonus = solarCellThrustBonus(player.bernals);
+  const solarBonus = solarCellThrustBonus(player.bernals, isHomeBernal);
   const futureBonus = hasFutureEffect(player, 'powersatPlus2') ? 2 : 0;
   const kinds = playerCrewReactorKinds(player);
   let best = null;
@@ -14793,6 +14801,10 @@ function openTurnFor(state, player) {
     player.contractAuctionDone = false;
     player.lateFeePaidThisTurn = 0;
     player.implantFreeUsed = false;
+    // The Augment operation is open once this turn's first IMPLANT spent the
+    // operation: every later IMPLANT this turn rides it free (user 2026-12-05,
+    // "any number of times"), like Boost and the raygun scan.
+    player.augmentOpThisTurn = false;
     // 4C2a: whether a BEO Colony was owned since the start of this turn.
     if (state.m2) player.beoAtTurnStart = hasBeoColony(state, player);
     if (player.transportUsed) delete player.transportUsed;
@@ -17994,7 +18006,8 @@ function applyImplant(state, op, player) {
     || bernalDirtsides(state, bn, player).includes(String(player.freeImplantSite)));
   // Life Support Test Protocol (Exodus back): Implant is a free action.
   const lstp = contractAbilityCount(state, player, 'freeImplant') > 0;
-  const free = (industrialist && !player.implantFreeUsed) || goo || lstp;
+  const open = !!player.augmentOpThisTurn;
+  const free = open || (industrialist && !player.implantFreeUsed) || goo || lstp;
   if (!free && player.opsRemaining <= 0) return fail('no_ops_left');
   player.augments = player.augments || {};
   const removes = Array.isArray(op.remove) ? op.remove.map(String) : [];
@@ -18034,13 +18047,14 @@ function applyImplant(state, op, player) {
       parts.push(`a child is on the way (${CHILD_YEARS} years)`);
     }
   }
-  if (goo) delete player.freeImplantSite;
+  if (open) { /* this turn's Augment operation is already open */ }
+  else if (goo) delete player.freeImplantSite;
   else if (lstp) { /* always free */ }
   else if (free) player.implantFreeUsed = true;
-  else player.opsRemaining -= 1;
+  else { player.opsRemaining -= 1; player.augmentOpThisTurn = true; }
   syncCrewAugmentMarks(state);
   const where = (siteById(bn.siteId) || {}).name || 'the Bernal';
-  return { ok: true, state, log: `${player.name} ${parts.join(' and ')} at ${where}${goo ? ' (Nanite Goo: free)' : free ? ' (Industrialist: free)' : ''}.` };
+  return { ok: true, state, log: `${player.name} ${parts.join(' and ')} at ${where}${open ? '' : goo ? ' (Nanite Goo: free)' : free ? ' (Industrialist: free)' : ''}.` };
 }
 // IMPLANT without Module 2 (user ruling 2026-11-17: "augmentations without m2
 // use regular colonies instead of bernal"): there are no Colonists or Bernals,
@@ -18051,7 +18065,7 @@ function applyImplantAtColony(state, op, player) {
   const siteId = String(op.colony || '');
   const col = (state.colonies || {})[siteId];
   if (!col || col.ownerId !== player.profileId) return fail('no_colony');
-  if (player.opsRemaining <= 0) return fail('no_ops_left');
+  if (!player.augmentOpThisTurn && player.opsRemaining <= 0) return fail('no_ops_left');
   player.augments = player.augments || {};
   const removes = Array.isArray(op.remove) ? op.remove.map(String) : [];
   const implants = Array.isArray(op.implants) ? op.implants : [];
@@ -18076,7 +18090,7 @@ function applyImplantAtColony(state, op, player) {
     player.augments[shape] = { colonySite: siteId, side };
     parts.push(`implanted ${shape} (side ${side})`);
   }
-  player.opsRemaining -= 1;
+  if (!player.augmentOpThisTurn) { player.opsRemaining -= 1; player.augmentOpThisTurn = true; }
   syncCrewAugmentMarks(state);
   return { ok: true, state, log: `${player.name} ${parts.join(' and ')} at the ${where} Colony.` };
 }
@@ -18087,7 +18101,7 @@ function applyImplantAtColony(state, op, player) {
 // that Crew founds a Colony or leaves play; a Crew death keeps it.
 // op = { remove: [shape], implants: [{ shape, side, crewId }] }.
 function applyImplantOnCrew(state, op, player) {
-  if (player.opsRemaining <= 0) return fail('no_ops_left');
+  if (!player.augmentOpThisTurn && player.opsRemaining <= 0) return fail('no_ops_left');
   player.augments = player.augments || {};
   const removes = Array.isArray(op.remove) ? [...new Set(op.remove.map(String))] : [];
   const implants = Array.isArray(op.implants) ? op.implants : [];
@@ -18116,7 +18130,7 @@ function applyImplantOnCrew(state, op, player) {
     const atName = at === 'leo' ? 'LEO' : ((siteById(at) || {}).name || at);
     parts.push(`augmented ${cardNameOf(crewId)} with ${shape} (side ${side}) at ${(state.colonies || {})[at] ? `the ${atName} Colony` : atName}`);
   }
-  player.opsRemaining -= 1;
+  if (!player.augmentOpThisTurn) { player.opsRemaining -= 1; player.augmentOpThisTurn = true; }
   syncCrewAugmentMarks(state);
   return { ok: true, state, log: `${player.name} ${parts.join('; ')}.` };
 }
@@ -18286,6 +18300,71 @@ const sideHasLeoContract = (giver, side) => (side.contractIds || []).some((id) =
 function sideHasLeoStack(side) {
   return (side.leoCardIds || []).length > 0;
 }
+// The slot a LEO meeting trades (N3): ANY stack the giver has at LEO - the LEO
+// Stack, or the rocket, Freighter, a Bernal or an outpost parked at LEO (user
+// 2026-12-11: "any combination of stacks in LEO is tradable"; a card aboard the
+// LEO rocket used to wait for the next turn's cargo transfer). Returns
+// { arr, idx, unit } (unit: the rocket / Freighter / Bernal it came off, if any)
+// or null.
+function atLeoSite(siteId) { return siteId == null || siteId === leoSlug(); }
+function leoTradeStacks(owner) {
+  const out = [{ arr: owner.leo || [], unit: null }];
+  const r = owner.rocket;
+  if (r && atLeoSite(r.siteId)) out.push({ arr: r.stack || [], unit: r });
+  const fr = owner.freighter;
+  if (fr && atLeoSite(fr.siteId)) out.push({ arr: fr.stack || [], unit: fr });
+  for (const bn of (owner.bernals || [])) if (bn && atLeoSite(bn.siteId)) out.push({ arr: bn.stack || [], unit: bn });
+  for (const o of Object.values(owner.outposts || {})) if (o && atLeoSite(o.siteId)) out.push({ arr: o.cards || [], unit: null });
+  return out;
+}
+// The stacks a player has at a SITE meeting (user 2026-12-11: "any card
+// colocated can be traded"): the rocket, the Freighter, Bernals and outposts
+// standing on that space. Cargo used to come off (and go onto) the ROCKET only.
+function siteTradeStacks(owner, siteId) {
+  const here = (s) => s != null && String(s) === String(siteId);
+  const out = [];
+  if (owner.rocket && here(owner.rocket.siteId)) out.push({ arr: owner.rocket.stack || [], unit: owner.rocket, kind: 'rocket' });
+  for (const o of Object.values(owner.outposts || {})) if (o && here(o.siteId)) out.push({ arr: o.cards = o.cards || [], unit: null, kind: 'outpost' });
+  for (const bn of (owner.bernals || [])) if (bn && here(bn.siteId)) out.push({ arr: bn.stack = bn.stack || [], unit: bn, kind: 'bernal' });
+  if (owner.freighter && here(owner.freighter.siteId)) out.push({ arr: owner.freighter.stack = owner.freighter.stack || [], unit: owner.freighter, kind: 'freighter' });
+  return out;
+}
+function siteTradeSlot(owner, siteId, id) {
+  for (const s of siteTradeStacks(owner, siteId)) {
+    const idx = s.arr.findIndex((x) => x && x.id === id);
+    if (idx >= 0) return { ...s, idx };
+  }
+  return null;
+}
+// Where the receiver's traded cargo lands at a site meeting: their rocket there,
+// else an outpost, a Bernal, then the Freighter (which keeps its load limit and
+// Factory Loading Only rule, 1B), and last a NEW outpost on the space when an
+// outpost slot is free (user 2026-12-11: created automatically). With
+// `create` false this only answers whether there is somewhere to land; with it
+// true a new outpost is really opened. Returns the stack entry, or null.
+function siteTradeDest(state, receiver, siteId, incomingMass = 0, create = false) {
+  for (const s of siteTradeStacks(receiver, siteId)) {
+    if (s.kind !== 'freighter') return s;
+    if (freighterFactoryOnly(receiver) && !factoryLoadingSite(state, siteId)) continue;
+    const aboard = s.arr.reduce((m, x) => m + slotMass(x), 0);
+    if (aboard + incomingMass > freighterLoadLimit(receiver)) continue;
+    return s;
+  }
+  const taken = new Set(Object.keys(receiver.outposts || {}));
+  const letter = OUTPOST_LETTERS.find((l) => !taken.has(l));
+  if (!letter) return null;
+  if (!create) return { arr: [], unit: null, kind: 'newOutpost' };
+  receiver.outposts = receiver.outposts || {};
+  const o = receiver.outposts[letter] = { letter, siteId, cards: [], tank: 0 };
+  return { arr: o.cards, unit: null, kind: 'outpost', created: letter };
+}
+function leoTradeSlot(owner, id) {
+  for (const s of leoTradeStacks(owner)) {
+    const idx = s.arr.findIndex((x) => x && x.id === id);
+    if (idx >= 0) return { arr: s.arr, idx, unit: s.unit };
+  }
+  return null;
+}
 // Can this LEO Stack slot be handed over (N3)? Stack cards trade, but a Crew or
 // Colonist stays under its owner's control (N3d), and no Purple-Side (promoted)
 // card is transferable (N.b; for a GW thruster the secondary face IS its
@@ -18331,16 +18410,18 @@ function spendableAqua(state, player) {
 // Validate that `owner` can currently deliver everything in `side`. Returns an
 // error key, or null when the side is satisfiable. Re-run at accept time, since
 // the board may have moved since the offer was made.
-function validateTradeSide(state, owner, side) {
+function validateTradeSide(state, owner, side, location = null) {
   if (spendableAqua(state, owner) < side.aqua) return 'insufficient_aqua';
   for (const id of side.handCardIds) {
     if (!(owner.hand || []).includes(id)) return 'card_not_in_hand';
   }
   for (const id of side.cargoCardIds) {
-    if (!(owner.rocket.stack || []).some((s) => s.id === id)) return 'card_not_aboard';
+    const at = (location && location !== 'leo') ? siteTradeSlot(owner, location, id) : null;
+    if (!at && !(owner.rocket.stack || []).some((s) => s.id === id)) return 'card_not_aboard';
   }
   for (const id of (side.leoCardIds || [])) {
-    const why = leoSlotTradeRefusal((owner.leo || []).find((s) => s && s.id === id));
+    const at = leoTradeSlot(owner, id);
+    const why = leoSlotTradeRefusal(at ? at.arr[at.idx] : null);
     if (why) return why;
   }
   if (side.water > 0) {
@@ -18375,7 +18456,15 @@ function validateTradeSide(state, owner, side) {
 // auction limit of 4. That limit still gates auctions, so an over-full hand
 // just can't start / join one until it's reduced. Water still needs tank room;
 // in-space cargo lands in the rocket and is unbounded.
-function validateTradeReceipt(receiver, side, giver = null) {
+function validateTradeReceipt(receiver, side, giver = null, state = null, location = null) {
+  // Colocated cargo needs one of the receiver's stacks at the meeting to land on.
+  if (side.cargoCardIds.length && state && location && location !== 'leo') {
+    const mass = side.cargoCardIds.reduce((m, id) => {
+      const at = giver ? siteTradeSlot(giver, location, id) : null;
+      return m + (at ? slotMass(at.arr[at.idx]) : 0);
+    }, 0);
+    if (!siteTradeDest(state, receiver, location, mass)) return 'no_stack_to_receive';
+  }
   // 4B2g: the receiver's timepiece replaces the giver's on a contract that has
   // one, so it must be free (and only one such contract per deal).
   if (giver) {
@@ -18409,7 +18498,7 @@ function reconcileRocketAfterTrade(player) {
 }
 
 // Move one side's items from `giver` to `receiver`. Mutates both players.
-function executeTradeSide(giver, receiver, side) {
+function executeTradeSide(giver, receiver, side, state = null, location = null) {
   if (side.isovault) {
     giver.isovault = Math.max(0, (giver.isovault | 0) - side.isovault);
     receiver.isovault = Math.max(0, receiver.isovault | 0) + side.isovault;
@@ -18429,15 +18518,27 @@ function executeTradeSide(giver, receiver, side) {
     if (i >= 0) { giver.hand.splice(i, 1); receiver.hand.push(id); }
   }
   for (const id of side.cargoCardIds) {
+    const site = location && location !== 'leo' ? location : null;
+    const at = site ? siteTradeSlot(giver, site, id) : null;
+    if (at) {
+      const [slot] = at.arr.splice(at.idx, 1);
+      if (at.unit && at.unit.activeThrusterId === id) at.unit.activeThrusterId = null;
+      if (at.unit && at.unit.activeProspectorId === id) at.unit.activeProspectorId = null;
+      const dest = siteTradeDest(state, receiver, site, slotMass(slot), true);
+      (dest ? dest.arr : receiver.rocket.stack).push(slot);
+      continue;
+    }
     const i = giver.rocket.stack.findIndex((s) => s.id === id);
     if (i >= 0) { const [slot] = giver.rocket.stack.splice(i, 1); receiver.rocket.stack.push(slot); }
   }
-  // N3: traded LEO Stack cards move to the receiver's own LEO Stack, keeping the
-  // face they were on.
+  // N3: traded LEO cards (off the LEO Stack, or off the rocket parked at LEO)
+  // move to the receiver's own LEO Stack, keeping the face they were on.
   for (const id of (side.leoCardIds || [])) {
-    const i = (giver.leo || []).findIndex((s) => s && s.id === id);
-    if (i >= 0) {
-      const [slot] = giver.leo.splice(i, 1);
+    const at = leoTradeSlot(giver, id);
+    if (at) {
+      const [slot] = at.arr.splice(at.idx, 1);
+      if (at.unit && at.unit.activeThrusterId === id) at.unit.activeThrusterId = null;
+      if (at.unit && at.unit.activeProspectorId === id) at.unit.activeProspectorId = null;
       receiver.leo = Array.isArray(receiver.leo) ? receiver.leo : [];
       receiver.leo.push(slot);
     }
@@ -18571,7 +18672,8 @@ function applyTradeOffer(state, op, ctx) {
 
   // Light pre-validation so a malformed offer is rejected up front; accept
   // re-validates against the live board.
-  let err = validateTradeSide(state, initiator, give) || validateTradeSide(state, partner, receive);
+  let err = validateTradeSide(state, initiator, give, location) || validateTradeSide(state, partner, receive, location)
+    || validateTradeReceipt(partner, give, initiator, state, location) || validateTradeReceipt(initiator, receive, partner, state, location);
   if (err) return fail(err);
 
   state.trade = {
@@ -18610,7 +18712,8 @@ function applyTradeCounter(state, op, ctx) {
   const meet = tradeMeetingError(state, initiator, partner, give, receive);
   if (meet.error) return fail(meet.error);
   const location = meet.location;
-  let err = validateTradeSide(state, initiator, give) || validateTradeSide(state, partner, receive);
+  let err = validateTradeSide(state, initiator, give, location) || validateTradeSide(state, partner, receive, location)
+    || validateTradeReceipt(partner, give, initiator, state, location) || validateTradeReceipt(initiator, receive, partner, state, location);
   if (err) return fail(err);
 
   t.give = give; t.receive = receive; t.location = location;
@@ -18643,8 +18746,8 @@ function applyTradeAccept(state, op, ctx) {
   const needsColo = sideHasInSpace(t.give) || sideHasInSpace(t.receive)
     || tradeCrossesSpecies(state, initiator, partner);
   if (needsColo && sharedUnitLocation(initiator, partner) !== t.location) return fail('not_colocated');
-  let err = validateTradeSide(state, initiator, t.give) || validateTradeSide(state, partner, t.receive)
-    || validateTradeReceipt(partner, t.give, initiator) || validateTradeReceipt(initiator, t.receive, partner);
+  let err = validateTradeSide(state, initiator, t.give, t.location) || validateTradeSide(state, partner, t.receive, t.location)
+    || validateTradeReceipt(partner, t.give, initiator, state, t.location) || validateTradeReceipt(initiator, t.receive, partner, state, t.location);
   if (err) return fail(err);
   // A Partner Enterprise request (4B8): the owner's acceptance seats the
   // fundraiser's delegate on the contract. Re-checked against the live board.
@@ -18659,8 +18762,8 @@ function applyTradeAccept(state, op, ctx) {
   }
 
   // Atomic swap. Both sides resolved off the same pre-swap balances above.
-  executeTradeSide(initiator, partner, t.give);
-  executeTradeSide(partner, initiator, t.receive);
+  executeTradeSide(initiator, partner, t.give, state, t.location);
+  executeTradeSide(partner, initiator, t.receive, state, t.location);
   // Luna Treaty access rides the deal: whichever side the first player put it on
   // grants the OTHER party permission to prospect Luna, sealed with the swap.
   if (t.give.lunaGrant) grantLunaAccess(state, partner.profileId);
