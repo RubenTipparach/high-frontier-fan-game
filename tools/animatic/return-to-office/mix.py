@@ -1,0 +1,111 @@
+# Synthesized sound track for the animatic: room tone, the storyboard's effects,
+# a plucked sitcom bass, and the scratch VO from schedule.json. Writes track.wav.
+import json, os, wave
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SR = 44100
+S = json.load(open(os.path.join(HERE, 'schedule.json')))
+P = {p['n']: p for p in S['panels']}
+CUT = P[12]['start'] + P[12]['dur']          # smash to black
+END = CUT + 2.6                              # black card with one bar of bass
+N = int(END * SR)
+mix = np.zeros(N)
+rng = np.random.default_rng(7)
+
+def put(sig, t, gain=1.0):
+    i = int(t * SR)
+    if i >= N: return
+    j = min(N, i + len(sig))
+    mix[i:j] += sig[: j - i] * gain
+def tt(d): return np.arange(int(d * SR)) / SR
+def env(d, a=0.005, r=0.2):
+    t = tt(d); e = np.minimum(1, t / max(a, 1e-4)) * np.exp(-t / r); return e
+
+import re
+def word_t(sub, pat, edge='s'):
+    # absolute time of a word (Whisper times mapped onto the voiced span, lipsync.py)
+    l = next(x for x in S['lines'] if sub in x['sub'])
+    w = next((w for w in l.get('words', []) if re.search(pat, w['w'], re.I)), None)
+    return l['t'] + (w[edge] if w else l.get('on', 0))
+def chime():
+    out = np.zeros(int(0.9 * SR))
+    for k, f in enumerate((1318.5, 1568.0, 2093.0)):
+        t = tt(0.6); s = (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(2 * np.pi * 2 * f * t)) * env(0.6, 0.003, 0.18)
+        i = int(k * 0.11 * SR); out[i:i + len(s)] += s
+    return out * 0.35
+def clink():
+    t = tt(0.12); return sum(np.sin(2 * np.pi * f * t) for f in (2310, 3720, 5130)) * env(0.12, 0.001, 0.025) * 0.18
+def noise(d): return rng.standard_normal(int(d * SR))
+def bandnoise(d, lo, hi):
+    x = noise(d); X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR)
+    X[(f < lo) | (f > hi)] = 0; return np.fft.irfft(X, len(x))
+def whoosh(d):
+    x = bandnoise(d, 300, 3000); t = tt(d); e = np.sin(np.pi * t / d) ** 2; return x / (np.abs(x).max() + 1e-9) * e * 0.4
+def glide(d, f0, f1, wave='sine'):
+    t = tt(d); f = f0 + (f1 - f0) * (t / d) ** 0.8; ph = 2 * np.pi * np.cumsum(f) / SR
+    return np.sin(ph) * np.minimum(1, t / 0.03) * np.minimum(1, (d - t) / 0.05)
+def riffle(d):
+    out = np.zeros(int(d * SR)); k = 0
+    while (k * 0.045) < d - 0.05:
+        b = bandnoise(0.03, 1500 + k * 120, 6000) * env(0.03, 0.001, 0.01); i = int(k * 0.045 * SR); out[i:i + len(b)] += b; k += 1
+    return out / (np.abs(out).max() + 1e-9) * 0.25
+def bloop(): return glide(0.14, 900, 280) * env(0.14, 0.002, 0.06) * 0.5
+def squeak(): t = tt(0.3); return np.sin(2 * np.pi * (2200 + 500 * np.sin(2 * np.pi * 14 * t)) * t) * env(0.3, 0.01, 0.12) * 0.12
+def organ(d=3.2):
+    t = tt(d); out = np.zeros(len(t))
+    for f in (65.4, 98.0, 130.8, 164.8, 196.0):
+        for h, a in ((1, 1), (2, 0.5), (4, 0.25), (8, 0.1)): out += a * np.sin(2 * np.pi * f * h * t)
+    return out / np.abs(out).max() * np.minimum(1, t / 0.08) * np.minimum(1, (d - t) / 0.8) * 0.4
+def click(): return bandnoise(0.03, 800, 5000) * env(0.03, 0.0005, 0.006) * 0.25
+def wood(): t = tt(0.09); return (np.sin(2 * np.pi * 720 * t) + 0.6 * np.sin(2 * np.pi * 1130 * t)) * env(0.09, 0.0005, 0.018) * 0.7
+def pluck(f, d=0.5):
+    n = int(SR / f); buf = rng.uniform(-1, 1, n); out = np.zeros(int(d * SR))
+    for i in range(len(out)):
+        out[i] = buf[i % n]; buf[i % n] = 0.5 * (buf[i % n] + buf[(i + 1) % n]) * 0.996
+    return out * 0.6
+def bass_bar(t0, notes, beat=0.25):
+    for k, f in enumerate(notes):
+        if f: put(pluck(f, 0.4), t0 + k * beat, 0.8)
+
+# room tone: whole short, cut dead at the smash
+t = tt(CUT); hum = 0.04 * np.sin(2 * np.pi * 55 * t) + 0.02 * np.sin(2 * np.pi * 110 * t) + 0.012 * bandnoise(CUT, 80, 400) / 3
+put(hum, 0)
+# P1 sitcom bass, two bars
+E, G, A, B, D = 82.4, 98.0, 110.0, 123.5, 146.8
+bass_bar(0.2, [E, 0, E, G, A, 0, A, G]); bass_bar(2.2, [E, 0, E, G, B, A, G, E])
+# P2 chain clinks + slurp
+s = P[2]['start']
+for d in (0.15, 0.7, 1.3, 2.9): put(clink(), s + d)
+put(bandnoise(0.45, 300, 1500) * np.linspace(0.05, 0.25, int(0.45 * SR)), s + 3.2)
+put(chime(), P[4]['start'])
+# the slide whistle rides the arc: from "That" to the end of "...year" (same cue as anim.js)
+a0, a1 = word_t('thirty-year', r'^that', 's'), word_t('thirty-year', r'year', 'e')
+put(glide(max(0.4, a1 - a0), 600, 1500) * 0.12, a0)
+# calendar riffles ride the flips: "Tuesday" to "2056", then the jump onto "2086" (same cues as anim.js)
+y0, y1, z1 = word_t('Tuesday', r'tuesday', 's'), word_t('Tuesday', r'2056', 's'), word_t('Of 2086', r'2086', 's')
+put(riffle(max(0.3, y1 - y0)), y0); put(riffle(0.35), z1 - 0.35)
+put(chime(), P[7]['start'])
+aqua = next(l for l in S['lines'] if l['sub'] == 'One aqua.'); put(bloop(), aqua['t'] + aqua.get('on', 0) + 0.02)
+put(clink(), P[7]['start'] + 0.5)
+put(squeak(), P[8]['start'] + 0.3)
+put(chime(), P[9]['start']); put(whoosh(1.2), P[9]['start'] + P[9]['dur'] * 0.45)
+put(organ(), P[10]['start'] + 0.1)
+s11 = P[11]['start']
+for k in range(18): put(click(), s11 + 0.15 + k * 0.07 + rng.uniform(0, 0.02))
+send = next(l for l in S['lines'] if 'Per my last' in l['sub']); put(whoosh(1.8) * 0.7, send['t'] + send.get('off', send['d']) + 0.02)
+put(wood(), CUT - 0.05)
+bass_bar(CUT + 0.6, [E, 0, G, A, 0, 0, E, 0])
+# VO
+for l in S['lines']:
+    with wave.open(os.path.join(HERE, l['wav'])) as w:
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float) / 32768
+        sr = w.getframerate()
+    x = np.interp(np.arange(0, len(x), sr / SR), np.arange(len(x)), x)
+    put(x, l['t'], 0.95)
+mix /= max(1.0, np.abs(mix).max() / 0.92)
+with wave.open(os.path.join(HERE, 'track.wav'), 'w') as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+    w.writeframes((mix * 32767).astype(np.int16).tobytes())
+json.dump({'cut': CUT, 'end': END}, open(os.path.join(HERE, 'ends.json'), 'w'))
+print('track', round(END, 2), 's')

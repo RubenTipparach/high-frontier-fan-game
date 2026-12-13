@@ -152,6 +152,7 @@ export const OPTIONS = {
   hairStyle: ['tuft', 'bob', 'long', 'bun', 'ponytail', 'buzz', 'curly', 'bald'],
   face: ['smile', 'grin', 'neutral', 'wink', 'frown', 'surprised', 'shout', 'smirk', 'sleepy'],
   beard: ['', 'short', 'full'],
+  mouth: ['', 'AI', 'E', 'O', 'U', 'MBP', 'FV', 'L', 'etc'],   // lip-sync swaps (eyes / brows untouched)
   top: ['tee', 'polo', 'longsleeve', 'jacket', 'jumpsuit'],
   bottom: ['trousers', 'shorts', 'skirt'],
   hand: ['relaxed', 'open', 'wave', 'fist', 'point', 'peace', 'thumb', 'ok', 'hold', 'pinch', 'flat'],   // HAND_POSE_NAMES
@@ -180,13 +181,32 @@ function headParts(sk, look) {
     out.push({ d: blob([...outer, ...inner]), fill: hair, shade: true });
     out.push({ d: ell(0, cy + 0.26, 0.1, 0.05), fill: shade(skin, 0.8) });
   }
-  out.push(...faceShapes(look.face, cy, skin, look.blush));
+  out.push(...faceShapes(look.face, cy, skin, look.blush, look.mouth));
   if (H.front) out.push({ d: H.front, fill: hair, shade: true });
   if (H.extra) out.push(...H.extra.map((d) => ({ d, fill: shade(hair, 0.82) })));
   return { back, front: out };
 }
 
-function faceShapes(expr, cy, skin, blush) {
+// Mouth-only swaps for lip sync (look.mouth), drawn on the mouth line `my`: the
+// classic cartoon set (Preston Blair). AI a/i, E e, O o, U u/w/oo, MBP m/b/p,
+// FV f/v, L l/th, etc the other consonants. The eyes and brows never change.
+const TEETH = '#ffffff', TONGUE = '#e07a7a';
+const MOUTHS = {
+  AI: (my, c) => [{ d: ell(0, my + 0.035, 0.085, 0.072), fill: c }, { d: `M-0.06,${f2(my - 0.02)}L0.06,${f2(my - 0.02)}L0.052,${f2(my + 0.006)}L-0.052,${f2(my + 0.006)}Z`, fill: TEETH }],
+  E: (my, c) => [{ d: `M-0.1,${f2(my - 0.02)}Q0,${f2(my - 0.04)} 0.1,${f2(my - 0.02)}Q0.07,${f2(my + 0.07)} 0,${f2(my + 0.07)}Q-0.07,${f2(my + 0.07)} -0.1,${f2(my - 0.02)}Z`, fill: c },
+    { d: `M-0.08,${f2(my - 0.022)}Q0,${f2(my - 0.036)} 0.08,${f2(my - 0.022)}L0.074,${f2(my + 0.006)}Q0,${f2(my - 0.006)} -0.074,${f2(my + 0.006)}Z`, fill: TEETH }],
+  O: (my, c) => [{ d: ell(0, my + 0.03, 0.055, 0.066), fill: c }],
+  U: (my, c) => [{ d: ell(0, my + 0.018, 0.032, 0.036), fill: c }],
+  MBP: (my, c) => [{ stroke: c, width: 0.042, d: `M-0.07,${f2(my + 0.004)}Q0,${f2(my + 0.016)} 0.07,${f2(my + 0.004)}` }],
+  FV: (my, c) => [{ d: `M-0.052,${f2(my - 0.014)}L0.052,${f2(my - 0.014)}L0.05,${f2(my + 0.012)}L-0.05,${f2(my + 0.012)}Z`, fill: TEETH },
+    { stroke: c, width: 0.032, d: `M-0.065,${f2(my + 0.016)}Q0,${f2(my + 0.032)} 0.065,${f2(my + 0.016)}` }],
+  L: (my, c) => [{ d: ell(0, my + 0.026, 0.066, 0.05), fill: c }, { d: ell(0, my + 0.004, 0.036, 0.018), fill: TONGUE },
+    { d: `M-0.046,${f2(my - 0.018)}L0.046,${f2(my - 0.018)}L0.04,${f2(my - 0.004)}L-0.04,${f2(my - 0.004)}Z`, fill: TEETH }],
+  etc: (my, c) => [{ d: ell(0, my + 0.016, 0.072, 0.032), fill: c },
+    { d: `M-0.056,${f2(my - 0.012)}L0.056,${f2(my - 0.012)}L0.05,${f2(my + 0.004)}L-0.05,${f2(my + 0.004)}Z`, fill: TEETH }],
+};
+MOUTHS.open = MOUTHS.AI; MOUTHS.mid = MOUTHS.etc; MOUTHS.closed = MOUTHS.MBP;
+function faceShapes(expr, cy, skin, blush, mouthSwap) {
   const ink = '#2a1f1c', mouth = '#9b3f3f', y = cy + 0.02, out = [];
   const dot = (x, r = 0.042) => ell(x, y, r * 0.85, r);
   const stroke = (d, w = 0.035, col = ink) => ({ stroke: col, width: w, d });
@@ -214,7 +234,14 @@ function faceShapes(expr, cy, skin, blush) {
     smirk: () => [...eyes(), ...brow(0, 0.02), stroke(`M-0.06,${f2(my + 0.01)}Q0.04,${f2(my + 0.02)} 0.09,${f2(my - 0.03)}`, 0.03, mouth)],
     sleepy: () => [...eyes('sleepy'), ...brow(0.02), stroke(`M-0.05,${f2(my)}Q0,${f2(my + 0.03)} 0.05,${f2(my)}`, 0.028, mouth)],
   };
-  return [...out, ...(E[expr] || E.smile)()];
+  const face = (E[expr] || E.smile)();
+  // look.mouth: a mouth-only swap (lip sync). The expression keeps its own eyes
+  // and brows; only the mouth pieces are replaced.
+  if (mouthSwap && MOUTHS[mouthSwap]) {
+    const isMouth = (p) => p.fill === mouth || p.stroke === mouth || p.fill === '#fff';
+    return [...out, ...face.filter((p) => !isMouth(p)), ...MOUTHS[mouthSwap](my, mouth)];
+  }
+  return [...out, ...face];
 }
 
 function hairShapes(style, cy, body) {
