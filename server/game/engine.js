@@ -15196,7 +15196,13 @@ function noteSirenUranianLanding(state, player) {
 
 function applyEndTurn(state, _op, player) {
   // M4 Insight: the research auction it announced must be started this turn.
-  if (player.insightPending) return fail('insight_auction_due');
+  // A turn whose operation is already gone can no longer start it (a turn
+  // caught before other ops were refused after Insight): let it end rather
+  // than lock the table.
+  if (player.insightPending) {
+    if ((player.opsRemaining | 0) > 0) return fail('insight_auction_due');
+    delete player.insightPending;
+  }
   // Parenthood: a grown child is chosen before the turn ends.
   if (childChoiceDue(state, player)) return fail('child_choice_due');
   // 4C2b: the Robots set aside by a spaceborn draw wait on the keep pick.
@@ -19661,8 +19667,18 @@ export function applyOperation(prevState, op, ctx) {
 
   if (isFunctional) {
     const cursorBefore = state.rng.cursor;
+    const opsBefore = player.opsRemaining | 0;
+    const insightOwed = !!player.insightPending;
     const res = FUNCTIONAL[op.kind](state, op, player);
     if (!res.ok) return res;
+    // M4 Insight commits the turn's operation to the research auction it
+    // announced. Any OTHER op that spends the operation would leave the turn
+    // unable to start the auction and unable to end (Lawton, 2026-12-13), so it
+    // is refused until the auction starts. Free actions stay allowed.
+    if (insightOwed && !op.debug) {
+      const after = playerByProfile(res.state, player.profileId);
+      if (after && after.insightPending && (after.opsRemaining | 0) < opsBefore) return fail('insight_auction_due');
+    }
     // M4: the rocket remembers every space it entered this turn, for contract
     // "enter" / flyby destination steps (4B4b Pass Through).
     if (res.state.m4 && op.kind === 'MOVE' && !op.unit && !op.debug && Array.isArray(op.segments)) {

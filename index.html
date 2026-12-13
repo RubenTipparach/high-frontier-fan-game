@@ -69,6 +69,33 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230c0a16'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fbbf24'/%3E%3Ccircle cx='13' cy='4' r='1' fill='%237dd3fc'/%3E%3C/svg%3E"
     />
+    <!--
+      Hosting move (owner 2026-12-12): the old GitHub Pages address forwards
+      here and hands over what that site had saved in the browser (the
+      sign-in above all), because saved data belongs to one web address and
+      would otherwise be left behind. It arrives in the address fragment
+      (#hfcarry=..., never sent to any server). Only keys this site does NOT
+      already have are written, so nothing here is ever overwritten. Runs
+      before the app so the profile is in place when it boots.
+    -->
+    <script>
+      (function () {
+        var m = location.hash.match(/^#hfcarry=([A-Za-z0-9_-]+)$/);
+        if (!m) return;
+        var rest = '';
+        try {
+          var b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+          var data = JSON.parse(decodeURIComponent(escape(atob(b64))));
+          var keys = (data && data.k) || {};
+          for (var k in keys) {
+            if (!Object.prototype.hasOwnProperty.call(keys, k) || !/^hf/.test(k)) continue;
+            if (localStorage.getItem(k) === null) localStorage.setItem(k, String(keys[k]));
+          }
+          rest = (data && data.h) || '';
+        } catch (e) { /* unreadable or storage blocked: continue signed out */ }
+        history.replaceState(null, '', location.pathname + location.search + rest);
+      })();
+    </script>
   </head>
   <body>
     <!--
