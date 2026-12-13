@@ -71,13 +71,15 @@ def bass_bar(t0, notes, beat=0.25):
 # room tone: whole short, cut dead at the smash
 t = tt(CUT); hum = 0.04 * np.sin(2 * np.pi * 55 * t) + 0.02 * np.sin(2 * np.pi * 110 * t) + 0.012 * bandnoise(CUT, 80, 400) / 3
 put(hum, 0)
-def bell(f0=2637.0, d=0.6):
-    t = tt(d); return sum(a * np.sin(2 * np.pi * f0 * k * t) for k, a in ((1, 1), (2.76, 0.4), (5.4, 0.2))) * env(d, 0.001, 0.12) * 0.12
+def bell(f0=1320.0, d=0.6):
+    # a soft, low jingle (owner: the bright one was hard on the ears): no partials above ~3.5 kHz,
+    # a 6 ms attack instead of a click, and quiet
+    t = tt(d); return sum(a * np.sin(2 * np.pi * f0 * k * t) for k, a in ((1, 1), (2.0, 0.25), (2.76, 0.08))) * env(d, 0.006, 0.18) * 0.05
 def sleigh(t0, n=8, gap=0.12):
-    for k in range(n): put(bell(2637 + 180 * (k % 3), 0.35), t0 + k * gap + rng.uniform(0, 0.02))
-# P1 title: sleigh bells over the sitcom bass
+    for k in range(n): put(bell(1320 + 90 * (k % 3), 0.4), t0 + k * gap + rng.uniform(0, 0.02))
+# P1 title: the show's sitcom bass, two bars, the same as episode 1 (owner 2026-12-13)
 E, G, A, B, D = 82.4, 98.0, 110.0, 123.5, 146.8
-bass_bar(0.15, [E, 0, G, A, B, 0, A, G], beat=0.18); sleigh(0.1, 14, 0.18)
+bass_bar(0.2, [E, 0, E, G, A, 0, A, G]); bass_bar(2.2, [E, 0, E, G, B, A, G, E])
 # the camera drone buzzes whenever it is in the scene, and stops dead on the cut to panel 10
 def buzz(d):
     t = tt(d); x = np.sign(np.sin(2 * np.pi * 180 * t)) * 0.5 + np.sin(2 * np.pi * 360 * t) * 0.3
@@ -98,7 +100,7 @@ sleigh((xm['t'] + w['s']) if w else xm['t'] + xm.get('on', 0), 4, 0.09)
 # P12 flapping hands: quick swishes
 for k in range(int(P[12]['dur'] / 0.19)): put(whoosh(0.12) * 0.5, P[12]['start'] + k * 0.19)
 put(wood(), CUT - 0.05)
-bass_bar(CUT + 0.6, [E, 0, G, A, 0, 0, E, 0]); sleigh(CUT + 0.6, 6, 0.2)
+bass_bar(CUT + 0.6, [E, 0, G, A, 0, 0, E, 0])   # the closing bar, as episode 1
 # VO
 for l in S['lines']:
     with wave.open(os.path.join(HERE, l['wav'])) as w:

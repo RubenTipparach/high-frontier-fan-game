@@ -12,7 +12,7 @@ VOICE = {
     'VEE': (os.path.join(V, 'en_US-amy-medium.onnx'), 0.86),        # bright, quick streamer
     'MALCOLM': (os.path.join(V, 'en_US-joe-medium.onnx'), 1.02),    # slow, flat, half asleep
 }
-TITLE = 3.0   # panel 1: the title card over the exterior
+TITLE = 4.2   # panel 1: the title card over the exterior, long enough for the two-bar theme
 # Panels 2..n: (minimum length, lead-in, tail, [(speaker, subtitle, spoken text)])
 PANELS = [
     (3.0, 0.5, 0.4, [('VEE', "Hi chat! It's Secret Santa on the Bernal!", "Hi chat! It's Secret Santa on the Bernal!")]),
