@@ -43,7 +43,8 @@ function wire(x, y, t) {
   const a = t * 140;
   return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})"><path d="M-9 0 C-5 -5 -2 5 2 0 S7 -4 9 1" fill="none" stroke="#e05a2a" stroke-width="1.3" stroke-linecap="round"/><circle cx="-9" cy="0" r="1.1" fill="#c9ced8"/></g>`;
 }
-function tinsel(t) {   // a strand of tinsel drifting through the hall
+function tinsel(t) {   // nothing drifts in the ring's spin gravity: the hall's garlands do the tinsel
+  return '';
   const x = (t * 9) % 380 - 30, y = 40 + Math.sin(t * 0.8) * 10;
   return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(Math.sin(t) * 25)})"><path d="M-14 0 Q-7 -4 0 0 T14 0" fill="none" stroke="#f2c94c" stroke-width="2.2" stroke-dasharray="1.4 1" opacity=".9"/></g>`;
 }
@@ -105,12 +106,12 @@ function vee(t, { x = 110, foot = 160, h = 17, base = 'grin', wave = 1, flap = 0
   }
   return drawCutout({ id: 'v', look, pose: p });
 }
-// Malcolm: half asleep, floating a little. hold: 'bag' | 'gift' | 'parcel' | null
-function malcolm(t, { x = 215, foot = 156, h = 17, base = 'sleepy', hold = null, open = 0, float = true } = {}) {
+// Malcolm: half asleep on his feet (the ring has gravity). hold: 'bag' | 'gift' | 'parcel' | null
+function malcolm(t, { x = 215, foot = 161, h = 17, base = 'sleepy', hold = null, open = 0, float = false } = {}) {
   const bob = float ? Math.sin(t * 1.6) * 1.4 : 0;
   const look = { ...MAL, face: base, mouth: mouthAt('MALCOLM', t), hands: { L: 'relaxed', R: hold ? 'hold' : 'relaxed' } };
   const sk = skeletonFor(look);
-  let p = at(x, foot + bob, h, { root: float ? 4 + Math.sin(t * 1.1) * 2 : 0, upperL: -8, thighL: -6, shinL: 10, thighR: 4 });
+  let p = at(x, foot + bob, h, float ? { root: 4 + Math.sin(t * 1.1) * 2, upperL: -8, thighL: -6, shinL: 10, thighR: 4 } : { root: Math.sin(t * 0.9) * 1.2, upperL: -8, head: 6 + Math.sin(t * 0.7) * 2 });
   if (hold) { p.len = { upperR: 0.6, foreR: 0.9 }; p = reach(sk, p, 'R', [x - h * 0.75, foot + bob - h * 3.7], { bend: 1 }); }
   const J = fk(sk, p).joints, hp = J.tipR;
   let prop = '';
@@ -124,41 +125,52 @@ const vignette = `<radialGradient id="vg" cx="50%" cy="50%" r="70%"><stop offset
 
 const line = (sub) => S.lines.find((l) => l.sub.includes(sub));
 const DRONE = [62, 62];
+// Malcolm lets go of the bag: it falls (g = 618 units/s^2, a 1.7 m puppet is ~107 units),
+// squashes on the deck and wobbles to rest by his feet. dt: seconds since he let go.
+const BAG0 = [200, 92], BAG_FLOOR = 156;
+function droppedBag(dt) {
+  if (dt < 0) return '';
+  const fall = Math.sqrt(2 * (BAG_FLOOR - BAG0[1]) / 618);
+  if (dt < fall) return waterBag(BAG0[0] - dt * 6, BAG0[1] + 0.5 * 618 * dt * dt, 0.71, dt, dt * 40);
+  const k = dt - fall, sq = Math.exp(-k * 9) * Math.cos(k * 38) * 0.35;   // squash, then a damped wobble
+  const x = BAG0[0] - fall * 6;
+  return `<g transform="translate(${f(x)} ${f(BAG_FLOOR + 6)}) scale(${f(1 + sq)} ${f(1 - sq)}) translate(${f(-x)} ${f(-BAG_FLOOR - 6)})">${waterBag(x, BAG_FLOOR, 0.71, 0, 0)}</g>`;
+}
 // ---- panels: return { plate, cam:[scale,cx,cy], svg } ----
 const PANELS = {
   1: (t, u) => ({ plate: 'exterior', cam: [lerp(1, 1.18, ease(u)), 122, 70],
     svg: !V && t > 0.9 ? `<g transform="translate(160 140) scale(${f(Math.min(1, (t - 0.9) / 0.25) * (1 + 0.15 * Math.sin(Math.min(1, (t - 0.9) / 0.4) * Math.PI)))})">${txt(0, 0, 'BERNAL FAMILY', 22, '#fff', 400, 'middle', 'Permanent Marker, cursive')}${t > 1.6 ? txt(0, 18, 'Secret Santa', 12, '#f2c94c', 400, 'middle', 'Permanent Marker, cursive') : ''}</g>` : '' }),
   2: (t, u) => ({ plate: 'interior', cam: [1, 160, 90],
-    svg: tinsel(t) + sh(110, 161) + sh(215, 162, 18, 0.18) + drone(...DRONE, 1.35, t) + vee(t, { wave: ease(u * 3) }) + malcolm(t) }),
+    svg: tinsel(t) + sh(110, 161) + sh(215, 162) + drone(...DRONE, 1.35, t) + vee(t, { wave: ease(u * 3) }) + malcolm(t) }),
   3: (t, u) => ({ plate: 'interior', cam: [lerp(1.25, 1.32, u), 215, 110],
-    svg: tinsel(t) + sh(110, 161) + sh(215, 162, 18, 0.18) + drone(...DRONE, 1.35, t) + vee(t, { wave: 0.7 }) + malcolm(t) }),
+    svg: tinsel(t) + sh(110, 161) + sh(215, 162) + drone(...DRONE, 1.35, t) + vee(t, { wave: 0.7 }) + malcolm(t) }),
   4: (t, u) => ({ plate: 'interior', cam: [1.7, 120, 95],   // the drone's eye: LIVE
     svg: vee(t, { x: 120, foot: 186, h: 19, wave: 0.15 }) + `<g transform="translate(120 95) scale(${f(1 / 1.7)}) translate(-160 -90)">${vignette}</g>`,
     hud: liveUI(t, ['open it!!', '🎁🎁🎁', 'OPEN IT 😭'], P[4].start + 0.2, '12.4k') }),
   5: (t, u) => {
     const pop = clamp((t - P[5].start - 0.5) / 0.4);
-    return { plate: 'interior', cam: [1.3, 200, 112], svg: tinsel(t) + sh(215, 162, 18, 0.18) + vee(t, { wave: 0.3 })
+    return { plate: 'interior', cam: [1.3, 200, 112], svg: tinsel(t) + sh(215, 162) + vee(t, { wave: 0.3 })
       + malcolm(t, { hold: pop < 1 ? 'gift' : 'bag', open: pop }) };
   },
   6: (t, u) => ({ plate: 'interior', cam: [1, 160, 90],
-    svg: tinsel(t) + sh(110, 161) + sh(215, 162, 18, 0.18) + drone(...DRONE, 1.35, t) + vee(t, { wave: 0.5 }) + malcolm(t, { hold: 'bag' }) }),
+    svg: tinsel(t) + sh(110, 161) + sh(215, 162) + drone(...DRONE, 1.35, t) + vee(t, { wave: 0.5 }) + malcolm(t, { hold: 'bag' }) }),
   7: (t, u) => ({ plate: 'interior', cam: [1.7, 120, 95],
     svg: vee(t, { x: 120, foot: 186, h: 19, wave: 0.15 }) + `<g transform="translate(120 95) scale(${f(1 / 1.7)}) translate(-160 -90)">${vignette}</g>`,
     hud: liveUI(t, ['sustainable ♻️', 'so eco 💧', '♻️♻️♻️'], P[7].start + 0.2, '12.9k') }),
   8: (t, u) => {
     const out = t > P[8].start + 0.5;
-    return { plate: 'interior', cam: [1, 160, 90], svg: tinsel(t) + sh(110, 161) + sh(215, 162, 18, 0.18) + drone(...DRONE, 1.35, t)
-      + vee(t, { wave: 0.4 }) + malcolm(t, { hold: out ? 'parcel' : 'bag' }) + (out ? waterBag(236 + (t - P[8].start) * 4, 70 - (t - P[8].start) * 3, 0.7, t, (t - P[8].start) * 30) : '') };
+    return { plate: 'interior', cam: [1, 160, 90], svg: tinsel(t) + sh(110, 161) + sh(215, 162) + drone(...DRONE, 1.35, t)
+      + vee(t, { wave: 0.4 }) + malcolm(t, { hold: out ? 'parcel' : 'bag' }) + (out ? droppedBag(t - P[8].start - 0.5) : '') };
   },
   9: (t, u) => ({ plate: 'interior', cam: [lerp(1.3, 1.4, u), 215, 110],
-    svg: tinsel(t) + sh(215, 162, 18, 0.18) + malcolm(t, { hold: 'parcel' }) }),
+    svg: tinsel(t) + sh(215, 162) + droppedBag(9) + malcolm(t, { hold: 'parcel' }) }),
   10: (t, u) => {
     const turn = ease((t - P[10].start - 0.2) / 0.5);
     return { plate: 'interior', cam: [1.15, 95, 100], svg: sh(110, 161) + wire(DRONE[0], DRONE[1], t)
       + vee(t, { base: turn > 0.5 ? 'surprised' : 'grin', wave: 0, rot: { head: -12 * turn } }) };
   },
   11: (t, u) => ({ plate: 'interior', cam: [1.3, 215, 110],
-    svg: tinsel(t) + sh(215, 162, 18, 0.18) + malcolm(t, { hold: 'parcel' }) }),
+    svg: tinsel(t) + sh(215, 162) + droppedBag(9) + malcolm(t, { hold: 'parcel' }) }),
   12: (t, u) => ({ plate: 'interior', cam: [lerp(1.35, 1.5, u), 110, 105],
     svg: sh(110, 161) + vee(t, { base: 'surprised', wave: 0, flap: 1 }) }),
 };

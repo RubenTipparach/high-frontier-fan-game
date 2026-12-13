@@ -134,6 +134,65 @@ def festive(f):
             bpy.context.object.data.materials.append(pmat(f'gift{k}', c, 0.6))
             bpy.ops.mesh.primitive_cube_add(size=1, location=(tx + dx, ty + dy, gz), scale=(sz * 1.02, sz * 0.18, sz * 1.02))
             bpy.context.object.data.materials.append(pmat(f'ribbon{k}', (0.95, 0.9, 0.85), 0.4))
+def ring_axis(y=1.0):
+    # fit the floor's circle along x: the spin axis is a line along y at (ax, az), radius R
+    xs = [-1.0 + k * 1.0 for k in range(13)]
+    pts = [(x, floor_at(x, y)) for x in xs]
+    import numpy as np
+    A = np.array([[2 * x, 2 * z, 1] for x, z in pts]); b = np.array([x * x + z * z for x, z in pts])
+    ax, az, c = np.linalg.lstsq(A, b, rcond=None)[0]
+    return ax, az, math.sqrt(c + ax * ax + az * az)
+def bend(region):
+    # wrap straight floor furniture (built tangent at its middle) onto the curved ring floor:
+    # each vertex keeps its height above the floor and its arc length along it
+    ax, az, R = ring_axis(); print('ring axis', round(ax, 2), round(az, 2), 'R', round(R, 2))
+    x0r, x1r, y0r, y1r = region; xm = (x0r + x1r) / 2
+    th0 = math.atan2(xm - ax, az - floor_at(xm, (y0r + y1r) / 2))   # angle of the furniture's middle
+    for o in [o for o in bpy.data.objects if o.type == 'MESH']:
+        bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
+        cx = sum(v.x for v in bb) / 8; cy = sum(v.y for v in bb) / 8
+        if not (x0r <= cx <= x1r and y0r <= cy <= y1r) or max(v.z for v in bb) - min(v.z for v in bb) > 2.0 \
+                or max(v.x for v in bb) - min(v.x for v in bb) > x1r - x0r + 0.5: continue   # not the hull
+        if o.data.users > 1: o.data = o.data.copy()
+        if shot.get('debug'): print('bend', o.name, round(cx, 2), round(cy, 2), round(min(v.z for v in bb), 2), round(max(v.z for v in bb), 2), len(o.data.vertices), o.parent.name if o.parent else '')
+        mw = o.matrix_world; inv = mw.inverted()
+        # the middle's radial frame: t along the floor, n up toward the axis
+        t = Vector((math.cos(th0), 0, math.sin(th0))); n = Vector((-math.sin(th0), 0, math.cos(th0)))
+        foot = Vector((ax, 0, az)) - n * R            # floor point under the middle (y ignored)
+        import bmesh
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.transform(bm, matrix=mw, verts=bm.verts)
+        # a long piece is cut into straight segments (about 1 m, 4 to 6 of them), so it steps
+        # along the arc like modular furniture instead of staying a rigid box
+        xs = [v.co.x for v in bm.verts]; L = max(xs) - min(xs)
+        if L > 1.5:
+            nseg = max(4, min(6, round(L)))
+            for k in range(1, nseg):
+                cut = min(xs) + L * k / nseg
+                geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+                bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(cut, 0, 0), plane_no=(1, 0, 0))
+        for v in bm.verts:
+            w = v.co
+            rel = Vector((w.x - foot.x, 0, w.z - foot.z))
+            sarc, h = rel.dot(t), rel.dot(n)
+            th = th0 + sarc / R; rho = R - h
+            v.co = Vector((ax + rho * math.sin(th), w.y, az - rho * math.cos(th)))
+        bmesh.ops.transform(bm, matrix=inv, verts=bm.verts); bm.to_mesh(o.data); bm.free()
+        o.data.update()
+    if shot.get('debug'):
+        bpy.context.view_layer.update()
+        for x in (1.3, 2.5, 4.0, 5.5, 6.8):
+            hit, loc, *_ = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector((x, 0.0, 2.5)), Vector((0, 0, -1)))
+            print('counter top at x', x, round(loc.z, 3) if hit else None, 'floor (y 1)', round(floor_at(x, 1.0), 3), 'floor (y -0.6)', round(floor_at(x, -0.6), 3))
+if 'bend' in shot:
+    bpy.context.view_layer.update()
+    if shot.get('debug'):
+        for o in bpy.data.objects:
+            if o.type != 'MESH': continue
+            bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
+            xs = [v.x for v in bb]; ys = [v.y for v in bb]; zs = [v.z for v in bb]
+            if max(xs) > 3 and min(xs) < 6.5 and min(ys) < 0.6 and max(ys) > -0.6 and min(zs) < 0.2:
+                print('near', o.name, [round(min(xs),2), round(max(xs),2)], [round(min(ys),2), round(max(ys),2)], [round(min(zs),2), round(max(zs),2)], len(o.data.vertices))
+    for region in shot['bend']: bend(region)
 if 'festive' in shot:
     bpy.context.view_layer.update(); festive(shot['festive'])
 

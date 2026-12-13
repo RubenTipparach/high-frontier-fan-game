@@ -3,30 +3,165 @@
   "episode": "Bernal Family, episode 2",
   "logline": "It's Secret Santa on the Bernal. Vee is livestreaming the gift exchange to twelve thousand viewers. Malcolm would rather not be streamed, and his knitting has consequences.",
   "panels": {
-    "1": {"kind": "est", "shot": "EXT. Wide, the Bernal wheel over Neptune. Slow push.", "action": "Title card. \"Secret Santa\" pops in under the show title.", "sound": "Sleigh bells over the sitcom bass.", "voice": "None."},
-    "2": {"kind": "dia", "shot": "INT. Wide, the dining hall, decked for Christmas, locked off.", "action": "Tinsel drifts through. Vee waves at her floating camera drone; Malcolm stands beside her, half asleep.", "sound": "Drone buzz starts (it runs until panel 10). Room tone.", "voice": "Vee: bright, quick, stream voice."},
-    "3": {"kind": "dia", "shot": "Push in on Malcolm.", "action": "Malcolm, eyes half shut, to nobody in particular.", "sound": "Drone buzz.", "voice": "Malcolm: flat, slow, already tired of this."},
-    "4": {"kind": "ins", "shot": "Insert, the drone's eye. LIVE overlay.", "action": "Vee fills the frame. LIVE badge, 12.4k viewers, chat bubbles pop up.", "sound": "Drone buzz, louder (we are the drone).", "voice": "Vee straight to camera."},
-    "5": {"kind": "ins", "shot": "Medium on Malcolm's hands.", "action": "He opens the gift: the lid flies off and a wobbling bag of water with a red bow floats up into his hand.", "sound": "Wrapping-paper rustle, then a pop as the bag appears.", "voice": "Malcolm: a long, flat beat before the line."},
-    "6": {"kind": "dia", "shot": "Two-shot.", "action": "Vee beams; Malcolm studies the bag.", "sound": "Drone buzz.", "voice": "Vee proud; Malcolm recognises his own tank."},
-    "7": {"kind": "ins", "shot": "Insert, the drone's eye again.", "action": "Chat agrees with Vee: sustainable, so eco. 12.9k viewers.", "sound": "Drone buzz.", "voice": "Vee reading chat back, delighted."},
-    "8": {"kind": "dia", "shot": "Two-shot.", "action": "Malcolm lets the bag float away and produces a lumpy green knitted parcel.", "sound": "Drone buzz.", "voice": "Malcolm flat; Vee genuinely touched."},
-    "9": {"kind": "dia", "shot": "Push in on Malcolm.", "action": "He holds the parcel. No expression at all.", "sound": "Drone buzz. Hard out at the end of the panel.", "voice": "Deadpan."},
-    "10": {"kind": "btn", "shot": "Wide on Vee and the empty air where the drone was.", "action": "She turns. The drone is gone; one loose wire spins where it hovered.", "sound": "Silence where the buzz was, then a spring sproing on the wire.", "voice": "Vee small and quiet, a first."},
-    "11": {"kind": "dia", "shot": "Push in on Malcolm.", "action": "Malcolm, holding the knitted drone.", "sound": "One sleigh bell on \"Christmas\".", "voice": "Flat, sincere."},
-    "12": {"kind": "btn", "shot": "Close on Vee. Smash to black.", "action": "Her hands flap with nowhere to go.", "sound": "Quick swishes on each flap; a click on the hard cut; bass and bells on black.", "voice": "Panicked, sincere."}
+    "1": {
+      "kind": "est",
+      "shot": "EXT. Wide, the Bernal wheel over Neptune. Slow push.",
+      "action": "Title card. \"Secret Santa\" pops in under the show title.",
+      "sound": "Sleigh bells over the sitcom bass.",
+      "voice": "None."
+    },
+    "2": {
+      "kind": "dia",
+      "shot": "INT. Wide, the dining hall, decked for Christmas, locked off.",
+      "action": "Vee waves at her floating camera drone; Malcolm stands beside her, half asleep.",
+      "sound": "Drone buzz starts (it runs until panel 10). Room tone.",
+      "voice": "Vee: bright, quick, stream voice."
+    },
+    "3": {
+      "kind": "dia",
+      "shot": "Push in on Malcolm.",
+      "action": "Malcolm, eyes half shut, to nobody in particular.",
+      "sound": "Drone buzz.",
+      "voice": "Malcolm: flat, slow, already tired of this."
+    },
+    "4": {
+      "kind": "ins",
+      "shot": "Insert, the drone's eye. LIVE overlay.",
+      "action": "Vee fills the frame. LIVE badge, 12.4k viewers, chat bubbles pop up.",
+      "sound": "Drone buzz, louder (we are the drone).",
+      "voice": "Vee straight to camera."
+    },
+    "5": {
+      "kind": "ins",
+      "shot": "Medium on Malcolm's hands.",
+      "action": "He opens the gift: the lid flies off and a wobbling bag of water with a red bow pops up into his hand.",
+      "sound": "Wrapping-paper rustle, then a pop as the bag appears.",
+      "voice": "Malcolm: a long, flat beat before the line."
+    },
+    "6": {
+      "kind": "dia",
+      "shot": "Two-shot.",
+      "action": "Vee beams; Malcolm studies the bag.",
+      "sound": "Drone buzz.",
+      "voice": "Vee proud; Malcolm recognises his own tank."
+    },
+    "7": {
+      "kind": "ins",
+      "shot": "Insert, the drone's eye again.",
+      "action": "Chat agrees with Vee: sustainable, so eco. 12.9k viewers.",
+      "sound": "Drone buzz.",
+      "voice": "Vee reading chat back, delighted."
+    },
+    "8": {
+      "kind": "dia",
+      "shot": "Two-shot.",
+      "action": "Malcolm lets go of the bag. It drops to the deck with a splat and wobbles by his feet while he produces a lumpy green knitted parcel.",
+      "sound": "Drone buzz. A wet splat as the bag hits the deck.",
+      "voice": "Malcolm flat; Vee genuinely touched."
+    },
+    "9": {
+      "kind": "dia",
+      "shot": "Push in on Malcolm.",
+      "action": "He holds the parcel. No expression at all.",
+      "sound": "Drone buzz. Hard out at the end of the panel.",
+      "voice": "Deadpan."
+    },
+    "10": {
+      "kind": "btn",
+      "shot": "Wide on Vee and the empty air where the drone was.",
+      "action": "She turns. The drone is gone; one loose wire spins where it hovered.",
+      "sound": "Silence where the buzz was, then a spring sproing on the wire.",
+      "voice": "Vee small and quiet, a first."
+    },
+    "11": {
+      "kind": "dia",
+      "shot": "Push in on Malcolm.",
+      "action": "Malcolm, holding the knitted drone.",
+      "sound": "One sleigh bell on \"Christmas\".",
+      "voice": "Flat, sincere."
+    },
+    "12": {
+      "kind": "btn",
+      "shot": "Close on Vee. Smash to black.",
+      "action": "Her hands flap with nowhere to go.",
+      "sound": "Quick swishes on each flap; a click on the hard cut; bass and bells on black.",
+      "voice": "Panicked, sincere."
+    }
   },
   "cast": [
-    {"name": "Vee", "card": "VR Simulcasters", "frame": 122, "crop": [440, 120, 760, 660], "notes": ["Long hair, magenta tee, dark skirt: the VR Simulcasters card's own look.", "Always performing for her camera drone. Voice: bright, quick American (scratch: Piper en_US amy)."]},
-    {"name": "Malcolm", "card": "Malcolm (Industrialist)", "frame": 198, "crop": [640, 120, 960, 660], "notes": ["Tufty hair, navy jumper, permanently sleepy eyes: the Malcolm card's look.", "Wants a quiet Christmas. Voice: slow, flat American (scratch: Piper en_US joe)."]}
+    {
+      "name": "Vee",
+      "card": "VR Simulcasters",
+      "frame": 122,
+      "crop": [
+        440,
+        120,
+        760,
+        660
+      ],
+      "notes": [
+        "Long hair, magenta tee, dark skirt: the VR Simulcasters card's own look.",
+        "Always performing for her camera drone. Voice: bright, quick American (scratch: Piper en_US amy)."
+      ]
+    },
+    {
+      "name": "Malcolm",
+      "card": "Malcolm (Industrialist)",
+      "frame": 198,
+      "crop": [
+        640,
+        120,
+        960,
+        660
+      ],
+      "notes": [
+        "Tufty hair, navy jumper, permanently sleepy eyes: the Malcolm card's look.",
+        "Wants a quiet Christmas. Voice: slow, flat American (scratch: Piper en_US joe)."
+      ]
+    }
   ],
   "sound": [
-    ["Room tone", "Low ship hum", "Whole short", "Cut dead at the smash"],
-    ["Sleigh bells", "Bell jingles", "1, 11, end card", "The festive signature"],
-    ["Drone buzz", "Small buzzing motor, slight wobble", "2 to 9", "Stops dead on the cut to 10: that silence is the reveal"],
-    ["Wrapping", "Paper rustle, then a pop", "5", "The pop is the bag appearing"],
-    ["Sproing", "Spring wire twang", "10", "The loose wire"],
-    ["Swishes", "Quick air swishes", "12", "One per hand flap"],
-    ["Click", "Dry wooden click", "Smash cut", "Same as episode 1"]
+    [
+      "Room tone",
+      "Low ship hum",
+      "Whole short",
+      "Cut dead at the smash"
+    ],
+    [
+      "Sleigh bells",
+      "Bell jingles",
+      "1, 11, end card",
+      "The festive signature"
+    ],
+    [
+      "Drone buzz",
+      "Small buzzing motor, slight wobble",
+      "2 to 9",
+      "Stops dead on the cut to 10: that silence is the reveal"
+    ],
+    [
+      "Wrapping",
+      "Paper rustle, then a pop",
+      "5",
+      "The pop is the bag appearing"
+    ],
+    [
+      "Sproing",
+      "Spring wire twang",
+      "10",
+      "The loose wire"
+    ],
+    [
+      "Swishes",
+      "Quick air swishes",
+      "12",
+      "One per hand flap"
+    ],
+    [
+      "Click",
+      "Dry wooden click",
+      "Smash cut",
+      "Same as episode 1"
+    ]
   ]
 }

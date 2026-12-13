@@ -86,6 +86,9 @@ for n in (2, 3, 4, 6, 7, 8):
     put(buzz(P[n]['dur']), P[n]['start'])
 # P5 wrapping paper, then the bag pops out
 s5 = P[5]['start']; put(riffle(0.5) * 1.4, s5 + 0.15); put(bloop(), s5 + 0.9)
+# P8 Malcolm drops the bag: it hits the deck (fall 0.45 s after he lets go) with a wet splat
+splat = bandnoise(0.2, 150, 1400) * env(0.2, 0.002, 0.12) * 0.55 + glide(0.2, 230, 80) * env(0.2, 0.003, 0.15) * 0.35
+put(splat, P[8]['start'] + 0.5 + (2 * (156 - 92) / 618) ** 0.5)
 # P10 the loose wire: a spring sproing
 put(glide(0.5, 300, 900) * env(0.5, 0.01, 0.2) * 0.25, P[10]['start'] + 0.15)
 # P11 one sleigh bell on "Christmas"
