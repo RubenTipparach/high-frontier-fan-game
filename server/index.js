@@ -2584,8 +2584,11 @@ function gameDisplayName(gameId) {
 // deploys; defaults to the game on this Fly app. Room URLs are
 // `<base>/room/<code>` with the code lowercased (the form the SPA + the
 // case-insensitive server route both resolve).
-const PUBLIC_APP_URL = (process.env.PUBLIC_APP_URL
-  || 'https://high-frontier-fan-game.fly.dev').replace(/\/+$/, '');
+// An override still naming the old GitHub Pages address (it only forwards now,
+// 2026-12-12) is ignored, so notification links and the test message point at
+// the game's real home instead of a redirect.
+const PUBLIC_APP_URL = ((process.env.PUBLIC_APP_URL && !/github\.io/i.test(process.env.PUBLIC_APP_URL)
+  ? process.env.PUBLIC_APP_URL : '') || 'https://high-frontier-fan-game.fly.dev').replace(/\/+$/, '');
 
 function gameRoomUrl(gameId) {
   const r = db
