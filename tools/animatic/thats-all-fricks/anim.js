@@ -1,6 +1,6 @@
 // "That's All, Fricks!": window.renderFrame(t) draws the frame at t seconds.
 // Paper puppets (character kit) over pre-rendered Blender sets; the studio
-// audience gets an APPLAUSE / LAUGH sign that lights on every cue (the laugh
+// audience gets an LAUGH / CHEER sign that lights on every cue (the laugh
 // track is the villain, so it is on screen).
 import { drawCutout, restPose, fk, reach, skeletonFor, ROOT_TO_SOLE } from '../../../scripts/rig2d/cutout.mjs';
 import { GARY, LINDA, KYLE, DOUG } from './cast.js';
@@ -166,8 +166,8 @@ function nameCardV(name, k, sub) {
   return `<g opacity="${f(e)}">${sub ? script(90, 1270, sub, 54, '#fff') : ''}${script(90, 1380, name, 96)}</g>`;
 }
 
-// ---- the APPLAUSE sign: lights on every audience cue ----
-const SIGN = { laugh: 'LAUGH', lone: 'LAUGH', hysteria: 'LAUGH', roar: 'LAUGH', applause: 'APPLAUSE', ovation: 'APPLAUSE', whoop: 'APPLAUSE', ooh: 'OOOH', aww: 'AWWW' };
+// ---- the studio sign: lights on every audience cue ----
+const SIGN = { laugh: 'LAUGH', lone: 'LAUGH', hysteria: 'LAUGH', roar: 'LAUGH', ovation: 'CHEER', whoop: 'CHEER', ooh: 'OOOH', aww: 'AWWW' };
 function cueAt(t) {
   let best = null;
   for (const a of S.aud) if (t >= a.t - 0.05 && t < a.t + a.d * 0.85) best = a;
@@ -272,7 +272,7 @@ const PANELS = {
   4: (t, u) => {
     // "Kyle! What did you steal?" ... "A sweater vest." Gary looks down at his own vest.
     const look = t > lineT('sweater vest').t + 1.2;
-    const g = person('GARY', t, { x: X.GARY, d: D.GARY, face: look ? 'surprised' : 'frown', hands: { L: look ? 'open' : 'point' },
+    const g = person('GARY', t, { x: X.GARY, d: D.GARY, face: look ? 'surprised' : 'frown', hands: { L: look ? 'open' : 'pointSide' },
       rot: look ? { head: 14, upperL: -20, foreL: -110, upperR: 20, foreR: 110 } : (talkNear('GARY', t) > 0.3 ? G.pointR : {}) });
     const svg = couchLinda(t).svg + couchKyle(t, { face: talkNear('KYLE', t) > 0.2 ? 'neutral' : 'smirk', rot: { head: -6 } }).svg + shadowOf(g, D.GARY) + g.svg + briefcase(X.GARY + 12, footAt(D.GARY) - 2, 0.75);
     return { plate: 'living', cam: look ? [lerp(2.2, 2.6, clamp((t - lineT('sweater vest').t - 1.2) / 2)), X.GARY + 2, 92] : [1.5, CC - 20, 102], svg };
@@ -280,7 +280,7 @@ const PANELS = {
   5: (t, u) => {
     // "That's not funny, son." Laugh. To us: "It's NOT!"
     const not = lineT("It's NOT"), close = t > not.t - 0.35;
-    const g = person('GARY', t, { x: X.GARY, d: D.GARY, face: close ? 'shout' : 'frown', hands: { L: close ? 'fist' : 'point' },
+    const g = person('GARY', t, { x: X.GARY, d: D.GARY, face: close ? 'shout' : 'frown', hands: { L: close ? 'fist' : 'pointSide' },
       rot: close ? { upperL: -30, foreL: -70, upperR: 25, foreR: 40 } : talkArms(t, talkNear('GARY', t), {}) });
     const svg = couchLinda(t).svg + couchKyle(t, { face: 'grin' }).svg + shadowOf(g, D.GARY) + g.svg + briefcase(X.GARY + 12, footAt(D.GARY) - 2, 0.75);
     return { plate: 'living', cam: close ? [3.2, X.GARY, 84] : [1.5, CC - 20, 102], svg };
@@ -297,7 +297,7 @@ const PANELS = {
     // "You know what, Linda?" "I want a divorce." The ovation; she turns to us, slowly.
     const dv = lineT('divorce'), push = clamp((t - dv.t - dv.d) / 3.5);
     const l = person('LINDA', t, { x: LX, d: D.LINDA, face: push > 0.25 ? 'neutral' : 'frown', rot: G.cross });
-    const g = person('GARY', t, { x: X.GARY, d: D.GARY, face: t > dv.t ? 'surprised' : 'frown', hands: { L: 'point' }, rot: t < dv.t ? G.pointR : { upperL: -10, upperR: 10 } });
+    const g = person('GARY', t, { x: X.GARY, d: D.GARY, face: t > dv.t ? 'surprised' : 'frown', hands: { L: 'pointSide' }, rot: t < dv.t ? G.pointR : { upperL: -10, upperR: 10 } });
     const svg = couchKyle(t, { face: t > dv.t ? 'surprised' : 'neutral' }).svg + shadowOf(g, D.GARY) + g.svg + shadowOf(l, D.LINDA) + l.svg + briefcase(X.GARY + 12, footAt(D.GARY) - 2, 0.75);
     return { plate: 'living', cam: [lerp(1.65, 3.4, ease(push)), lerp(CC - 41, LX, ease(push)), lerp(100, 84, ease(push))], svg };
   },
@@ -305,8 +305,8 @@ const PANELS = {
     // Kyle, small: "So... who gets me?" A long pause. Both: "...Doug."
     const doug = lineT('Doug', 'GARY'), two = t > doug.t - 0.5;
     const k = couchKyle(t, { face: two ? 'surprised' : 'frown', rot: { head: 10 } });
-    const l = person('LINDA', t, { x: LX, d: D.LINDA, face: 'neutral', hands: { R: 'point' }, rot: t > doug.t ? G.pointL : G.cross });
-    const g = person('GARY', t, { x: X.GARY, d: D.GARY, face: 'neutral', hands: { R: 'point' }, rot: t > doug.t ? G.pointL : {} });
+    const l = person('LINDA', t, { x: LX, d: D.LINDA, face: 'neutral', hands: { R: 'pointSide' }, rot: t > doug.t ? G.pointL : G.cross });
+    const g = person('GARY', t, { x: X.GARY, d: D.GARY, face: 'neutral', hands: { R: 'pointSide' }, rot: t > doug.t ? G.pointL : {} });
     const svg = k.svg + shadowOf(g, D.GARY) + g.svg + shadowOf(l, D.LINDA) + l.svg + briefcase(X.GARY + 12, footAt(D.GARY) - 2, 0.75);
     return { plate: 'living', cam: two ? [1.65, CC - 36, 100] : [2.7, X.KYLE, 98], svg };
   },

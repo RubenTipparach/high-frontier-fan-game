@@ -99,7 +99,7 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 |---|---|---|---|
 | 1 | `return-to-office/` | Duke (Botany Bay Convicts), Anselm (Vatican Observers) | Return-to-office email at Neptune. 1:16. |
 | 2 | `secret-santa/` | Vee (VR Simulcasters), Malcolm (Malcolm) | Livestreamed Secret Santa; festive module set. About 0:38. The owner asked for a non-IT topic and different characters than episode 1. |
-| - | `thats-all-fricks/` | Gary, Linda, Kyle, Doug (original, not High Frontier) | 90s sitcom parody; the laugh track is the villain. Crowd built from the libritts_r many-speaker voice (`audience.py`). About 1:34. |
+| - | `thats-all-fricks/` | Gary, Linda, Kyle, Doug (original, not High Frontier) | 90s sitcom parody; the laugh track is the villain. Crowd built from the libritts_r many-speaker voice (`audience.py`); the aww is a CC0 Freesound recording (`art/sfx/`). No applause anywhere (owner: annoying). About 1:34. |
 
 ## Rules the owner set (do not relearn them)
 
@@ -185,3 +185,13 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 - `ffprobe` both outputs: same duration, audio and video starting at 0.
 - The audio cannot be listened to here: say so, and check cue times numerically
   (word times vs the frame where the gag starts).
+
+## Laugh track rules (owner)
+
+- **No applause or clapping.** Synthesized claps were rejected as annoying; an
+  "ovation" is laughs plus cheering and a whistle.
+- **Recorded reactions must be CC0.** Synthesized awws sounded bad; use a real
+  CC0 recording (Freesound pages load even though search is blocked; check the
+  license link on the sound page). Keep the file under `<ep>/art/sfx/` with a
+  `CREDITS.md` row (source URL, author, license). CC BY files are out: they need
+  an on-screen credit.

@@ -14,7 +14,7 @@
    "kind": "est",
    "shot": "INT. Living room, medium on the front door.",
    "action": "Gary comes in through the front door with his briefcase and throws his arms wide. The door swings shut behind him.",
-   "sound": "Door, hinge, door shut. Whoops and applause: the audience loves Gary.",
+   "sound": "Door, hinge, door shut. Whoops and a laugh: the audience loves Gary.",
    "voice": "Gary: big sitcom-dad entrance."
   },
   "3": {
@@ -35,7 +35,7 @@
    "kind": "dia",
    "shot": "Three-shot, then a tight close-up on Gary, to camera.",
    "action": "\"That's not funny, son.\" The audience laughs harder. Gary turns to us: \"It's NOT!\" The audience applauds.",
-   "sound": "A bigger laugh, then applause, the APPLAUSE sign lit.",
+   "sound": "A bigger laugh, then another, the LAUGH sign lit.",
    "voice": "Gary: losing it on the second line."
   },
   "6": {
@@ -49,7 +49,7 @@
    "kind": "dia",
    "shot": "Two-shot, then a slow push onto Linda through the ovation.",
    "action": "Gary points: \"You know what, Linda?\" Linda: \"I want a divorce.\" The audience gives it a standing ovation; Linda turns her head to us, very slowly.",
-   "sound": "Wild cheering, applause and one long whistle. It goes on too long.",
+   "sound": "Wild cheering, laughing and one long whistle. It goes on too long.",
    "voice": "Linda: no emotion at all."
   },
   "8": {
@@ -154,7 +154,7 @@
    ],
    "notes": [
     "Built from about thirty different voices of a many-speaker voice model, each laughing, whooping or going ooh and aww in its own way, in a small studio room, rolled off so it stays soft on the ears.",
-    "On screen as the APPLAUSE / LAUGH sign."
+    "On screen as the LAUGH / CHEER sign."
    ]
   }
  ],
@@ -165,7 +165,7 @@
   ],
   [
    "Audience",
-   "Laughs, whoops, applause, oohs, awws, an ovation with a whistle, one lone laugh, one lone woo. Every cue lights the sign."
+   "Laughs, whoops, oohs, a real recorded aww (CC0), an ovation with a whistle, one lone laugh, one lone woo. Every cue lights the sign."
   ],
   [
    "Room",

@@ -108,18 +108,25 @@ for k in range(14):                                                          # b
     put(bandnoise(0.06, 300, 2500) * env(0.06, 0.002, 0.02) * rng.uniform(0.08, 0.2), hit + 0.4 + rng.uniform(0, 1.2))
 put(np.sin(2 * np.pi * 1900 * tt(0.5)) * env(0.5, 0.002, 0.12) * 0.015, hit + 0.15)   # a hubcap
 # the studio audience
+def load_sfx(name):
+    import subprocess
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HERE, 'art', 'sfx', name), '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, dtype=np.int16).astype(float) / 32768
+    return x / np.abs(x).max()
+AWW = load_sfx('aww-phmiller42-cc0.mp3')
 def reaction(a, seed):
     k, d, lv = a['kind'], a['d'], a['level']
-    if k == 'ovation':                         # cheering, a standing ovation, one whistle
-        x = crowd('applause', d, 30, seed, 1.0); y = crowd('whoop', d, 28, seed + 1, 1.0)
+    if k == 'ovation':                         # a roar of laughs and cheering, one whistle (no claps: owner)
+        x = crowd('laugh', d, 36, seed, 1.0); y = crowd('whoop', d, 28, seed + 1, 1.0)
         n = max(len(x), len(y)); out = np.zeros(n); out[:len(x)] += x; out[:len(y)] += y * 0.9
         w = glide(0.55, 1400, 2300) * env(0.55, 0.02, 0.3) * 0.08; out[int(0.5 * SR):int(0.5 * SR) + len(w)] += w
         return out / np.abs(out).max() * 0.5 * lv
     if k in ('hysteria', 'roar'):
-        x = crowd('laugh', d, 40, seed, 1.0); y = crowd('applause' if k == 'roar' else 'whoop', d, 30, seed + 1, 1.0)
+        x = crowd('laugh', d, 40, seed, 1.0); y = crowd('whoop', d, 30, seed + 1, 1.0)
         n = max(len(x), len(y)); out = np.zeros(n); out[:len(x)] += x; out[:len(y)] += y * 0.55
         return out / np.abs(out).max() * 0.5 * lv
     if k == 'lone': return crowd('laugh', d, 1, seed, lv)
+    if k == 'aww': return AWW * lv * 0.5        # a real studio-audience aww (CC0, see art/sfx/CREDITS.md)
     return crowd(k, d, 24, seed, lv)
 for i, a in enumerate(S['aud']):
     put(reaction(a, 100 + i), a['t'], 0.7)

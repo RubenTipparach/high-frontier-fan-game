@@ -362,16 +362,21 @@ export function buildParts(look) {
     // a sweater vest: the torso without the shoulders, a deep V neck, a ribbed hem;
     // argyle diamonds in the darker tone
     const vc = L.vestColor || '#8a3a3a';
-    ts.push({ d: blob(sym([[0.0, -1.32], [0.12, -1.74], [sw - 0.24, -1.72], [sw - 0.22, -1.5], [sw - 0.14, -1.22], [w * 0.98, -0.55], [hw * 0.98, -0.12], [0.2, -0.07]])), fill: vc, shade: true });
+    const vestD = blob(sym([[0.0, -1.32], [0.12, -1.74], [sw - 0.24, -1.72], [sw - 0.22, -1.5], [sw - 0.14, -1.22], [w * 0.98, -0.55], [hw * 0.98, -0.12], [0.2, -0.07]]));
+    ts.push({ d: vestD, fill: vc, shade: true });
     if (L.vest === 'argyle') {
-      const dk = shade(vc, 0.72);
-      // a real argyle: a tiled field of diamonds tip to tip in two tones. No crossing
-      // lines: drawn once across the vest they read as a big X (owner: "why does he
-      // have an ex")
-      const lt = shade(vc, 1.18);
-      const dia = (x, y, c) => ts.push({ d: `M${f2(x)},${f2(y - 0.15)}L${f2(x + 0.1)},${f2(y)}L${f2(x)},${f2(y + 0.15)}L${f2(x - 0.1)},${f2(y)}Z`, fill: c });
-      for (const y of [-1.1, -0.8, -0.5]) for (const x of [-0.2, 0, 0.2]) dia(x, y, dk);
-      for (const y of [-0.95, -0.65]) for (const x of [-0.1, 0.1]) dia(x, y, lt);
+      // a real argyle: diamonds tip to tip in two tones, tiled over the WHOLE vest
+      // front and clipped to it (owner: "its not filling his torso"). No crossing
+      // lines: drawn once across the vest they read as a big X ("why does he have an ex")
+      const dk = shade(vc, 0.72), lt = shade(vc, 1.18);
+      let d1 = '', d2 = '';
+      for (let j = -2; j <= 12; j++) for (let i = -7; i <= 7; i++) {
+        if ((i + j) & 1) continue;
+        const x = i * 0.1, y = -1.85 + j * 0.15;
+        const dd = `M${f2(x)},${f2(y - 0.15)}L${f2(x + 0.1)},${f2(y)}L${f2(x)},${f2(y + 0.15)}L${f2(x - 0.1)},${f2(y)}Z`;
+        if (i & 1) d2 += dd; else d1 += dd;
+      }
+      ts.push({ d: d1, fill: dk, clip: vestD }, { d: d2, fill: lt, clip: vestD });
     }
     ts.push({ d: `M-${f2(hw * 0.97)},-0.2L${f2(hw * 0.97)},-0.2`, stroke: shade(vc, 0.7), width: 0.06 });
     ts.push({ d: `M-0.12,-1.74L0,-1.32L0.12,-1.74`, stroke: shade(vc, 0.7), width: 0.04 });
@@ -400,7 +405,8 @@ export function buildParts(look) {
     if (C.long) fore.push({ d: `M${P(add(J['wr' + s], [-R.wr * 1.15, -0.08]))}L${P(add(J['wr' + s], [R.wr * 1.15, -0.08]))}`, stroke: shade(cloth, 0.78), width: 0.03, seam: true });
     parts['fore' + s] = { bone: 'fore' + s, layer: 51, side: s, shapes: fore };
     const hands = handShapes(L.hands[s], skin);
-    parts['hand' + s] = { bone: 'hand' + s, layer: 52, side: s, mirror: k, origin: J['wr' + s], handScale: HS, shapes: hands };
+    const hk = L.hands[s], hp = typeof hk === 'object' ? hk : HAND_POSES[hk];
+    parts['hand' + s] = { bone: 'hand' + s, layer: 52, side: s, mirror: k, flip: !!(hp && hp.flip), origin: J['wr' + s], handScale: HS, shapes: hands };
     // legs
     const thighFill = C.short || C.skirt ? skin : C.pants;
     const th = [{ d: capsule(J['hip' + s], J['kn' + s], R.hip, R.kn), fill: thighFill, shade: true }];
@@ -428,6 +434,7 @@ function shapeSvg(sh, uid, i) {
     const all = (fill, xf = '') => sh.ds.map((d) => `<path d="${d}" fill="${fill}"${xf}/>`).join('');
     return `${all(shade(sh.fill), ` transform="translate(${sh.so || 0.055},0.2)"`)}${all(sh.fill)}`;
   }
+  if (sh.clip) { const cid = `${uid}k${i}`; return `<clipPath id="${cid}"><path d="${sh.clip}"/></clipPath><g clip-path="url(#${cid})"><path d="${sh.d}" fill="${sh.fill}"${op}/></g>`; }
   if (!sh.shade) return `<path d="${sh.d}" fill="${sh.fill}"${op}/>`;
   const id = `${uid}c${i}`;
   // shade crescent: the shape in the dark tone, the lit tone offset toward the light on top
@@ -440,7 +447,7 @@ function partSvg(part, name, uid, xf) {
     // hand shapes are local to the wrist; mirror for the left hand
     const o = part.origin;
     const hsc = HAND_SCALE * (part.handScale || 1);
-    body = `<g transform="translate(${f2(o[0])},${f2(o[1])}) scale(${f2((part.mirror === 1 ? -1 : 1) * hsc)},${f2(hsc)})">${body}</g>`;
+    body = `<g transform="translate(${f2(o[0])},${f2(o[1])}) scale(${f2((part.mirror === 1 ? -1 : 1) * (part.flip ? -1 : 1) * hsc)},${f2(hsc)})">${body}</g>`;
   }
   if (part.scaleAbout) {
     const [o, k] = part.scaleAbout;

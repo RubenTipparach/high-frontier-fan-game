@@ -171,6 +171,9 @@ export const HAND_POSES = {
   wave: { rot: { i1: -4, m1: 0, r1: 3, p1: 7, t1: -16, t2: -6 } },
   fist: { rot: { ...THUMB_IN }, len: FIST_LEN, thumbFront: true },
   point: { rot: { ...THUMB_IN }, len: { ...FIST_LEN, i1: 1, i2: 1, i3: 1 }, thumbFront: true },
+  // pointing with the arm out sideways: the same hand turned over so the index
+  // finger runs along the TOP of the fist (owner: "index finger should be pointed up")
+  pointSide: { rot: { ...THUMB_IN }, len: { ...FIST_LEN, i1: 1, i2: 1, i3: 1 }, thumbFront: true, flip: true },
   peace: { rot: { ...THUMB_IN, i1: -9, m1: 6 }, len: { ...FIST_LEN, i1: 1, i2: 1, i3: 1, m1: 1, m2: 1, m3: 1 }, thumbFront: true },
   // thumbs up: the fist turns on its side (palm 90), the thumb stands straight up
   // thumbs up (owner's photo): the hand turned on its side, palm to the viewer,

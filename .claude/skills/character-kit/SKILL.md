@@ -174,7 +174,10 @@ and poses that only rotate bones (`rot`) or shorten a bone folded toward the
 viewer (`len`). Joint limits: a thumb's outer joints only curl toward the palm,
 and side-view finger joints only curl forward (the owner caught a thumb bent
 backwards). `HAND_POSES` are settings of the rig (relaxed, open, wave, fist,
-point, peace, thumb, ok, hold, pinch, flat). Pose new hands in
+point, pointSide, peace, thumb, ok, hold, pinch, flat). A point with the arm out
+sideways uses `pointSide` (the hand turned over, `flip: true`): the index finger
+must run along the TOP of the fist, or the hand reads as pointing down (owner:
+"why hands pointing down", "index finger should be pointed up"). Pose new hands in
 `tools/rig2d/hand.html` (drag joints, fold sliders, copy the JSON). Hands are
 FLAT: one colour, no shade crescent, no crease lines (the owner asked whether
 hands need shading at all; the kits' hands have none). A thumbs-up is POSED
@@ -303,3 +306,7 @@ printed promo side, ours. The printed scans live outside the repo (they are the
 publisher's art); build the page in a temporary folder at the repo root, render it
 full-page in Chromium, slice it into pages, and keep the result out of git. The
 in-repo sheet of only OUR cards is `docs/design/kits/all-colonist-cards.jpg`.
+
+- **Patterns fill the whole garment.** A print (argyle, hibiscus) tiles across
+  the entire piece and is CLIPPED to its outline (`clip` on a shape), never a
+  small patch in the middle (owner: "its not filling his torso").
