@@ -282,8 +282,8 @@ const PANELS = {
   },
   5: (t) => {
     const sip = clamp((t - C.sip + 0.15) / 0.3) * (1 - ease((t - C.sip - 0.45) / 0.3)), h = 27;
-    const rk = person('ROOKIE', t, { x: 112, root: 150, h, face: talking('ROOKIE', t) || t < C.sip ? 'surprised' : 'neutral', rot: { head: 5, upperL: -4, foreL: 8 }, turn: talking('ROOKIE', t) || t > C.sip ? 0.85 : 0 });
-    const ok = person('OKAFOR', t, { x: 200, root: 148, h, face: 'deadpan', hands: { R: 'relaxed', L: 'hold' }, rot: { upperL: -16, foreL: lerp(118, 170, sip), handL: lerp(20, -24, sip) }, len: { upperL: 0.8, foreL: 0.85 } });
+    const rk = person('ROOKIE', t, { x: V ? 120 : 112, root: 150, h, face: talking('ROOKIE', t) || t < C.sip ? 'surprised' : 'neutral', rot: { head: 5, upperL: -4, foreL: 8 }, turn: talking('ROOKIE', t) || t > C.sip ? 0.85 : 0 });
+    const ok = person('OKAFOR', t, { x: V ? 193 : 200, root: 148, h, face: 'deadpan', hands: { R: 'relaxed', L: 'hold' }, rot: { upperL: -16, foreL: lerp(118, 170, sip), handL: lerp(20, -24, sip) }, len: { upperL: 0.8, foreL: 0.85 } });
     // the mug rides the hand: a hand's length on from the wrist, along the forearm
     const w = ok.J.wrL, e = ok.J.elL, L = Math.hypot(w[0] - e[0], w[1] - e[1]), mx = w[0] + (w[0] - e[0]) / L * 7 - 4, my = w[1] + (w[1] - e[1]) / L * 7 + 2;
     let s = far(obsRoom()) + rk.all + ok.all + mug(mx, my, 1.15) + (sip < 0.1 ? steam(mx, my - 9, t) : '');
@@ -291,7 +291,7 @@ const PANELS = {
     const g = sideShot(t, { ...sRay, id: 'g', face: 'sad' }, { ...sDen, id: 'g' });
     s += light(160, 60, 190, 0.7, 0.05);
     s += `<g opacity=".13" transform="translate(236 26) scale(-.8 .8)">${g.svg}</g>` + path('M40 260 L130 -60 H156 L66 260Z M230 260 L300 -20 H308 L238 260Z', '#cfe3f5', 'opacity=".07"');
-    return { cam: [1.18, 158, 84], v: [0.86, 158, 84], svg: s };
+    return { cam: [1.18, 158, 84], v: [0.82, 157, 84], svg: s };
   },
   6: (t) => {
     const c1 = line('Okay. I did it'), up = ease((t - c1.t - 1.9) / 0.35), w = line('With a wrench'), m = line('I killed a marriage'), si = line('With silence');
@@ -357,16 +357,18 @@ const PANELS = {
   10: (t) => {
     const life = line("She's getting life"), hope = t >= C.hope, l2 = line("Someone who'll stay");
     const rx = 236;
-    const de = person('DENISE', t, { turn: -0.85, x: 326, foot: 179, h: 20.8, face: t > life.t ? 'deadpan' : 'smile', behind: ['L', 'R'], rot: { upperL: -16, foreL: 58, upperR: 16, foreR: -58, head: -4 } });
-    const ok = person('OKAFOR', t, { turn: t >= life.t - 0.1 && !hope ? -0.85 : 0, x: 375, foot: 178, h: 21.6, face: 'deadpan', to: { R: [de.J.elL[0] + 3, de.J.elL[1] - 4] }, bend: { R: -1 }, len: { upperR: 0.7, foreR: 0.72 }, hands: { R: 'relaxed' }, handAbs: { R: 70 } });
+    const de = person('DENISE', t, { turn: -0.85, x: 316, foot: 179, h: 20.8, face: t > life.t ? 'deadpan' : 'smile', behind: ['L', 'R'], rot: { upperL: -16, foreL: 58, upperR: 16, foreR: -58, head: -4 } });
+    const ok = person('OKAFOR', t, { turn: t >= life.t - 0.1 && !hope ? -0.85 : 0, x: 378, foot: 178, h: 21.6, face: 'deadpan', to: { R: [lerp(de.J.shL[0], de.J.elL[0], 0.7) + 6, lerp(de.J.shL[1], de.J.elL[1], 0.7)] }, bend: { R: -1 }, handAbs: { R: 105 } });
+    // an escort's hold: he stands a forearm away, upper arm hanging, only the forearm reaches,
+    // and the hand goes round BEHIND her arm (he is drawn first)
     const face = hope || t < life.t ? 'hopeful' : 'sad', by = 109;
     const box = (x) => tissueBox(x, by, 1);
     const ra = hope ? person('RAY', t, { x: rx, foot: 180, h: 21.6, turn: 0.85, face, hands: { L: 'grip', R: 'grip' }, to: { L: [rx + 14, by + 1], R: [rx - 14, by + 1] }, handAbs: { L: 96, R: -96 }, rot: { head: 4 } })
       : profile('RAY', t, { x: rx, root: 180 - 3.55 * 21.6, h: 21.6, stand: true, face, rot: { thighR: -3, thighL: 5 }, to: { R: [rx + 15, by + 3.6], L: [rx + 17, by + 3.4] }, handAbs: { R: -94, L: -94 } });
-    const svg = far(room(t, { door: 1 }), hope) + [ra, de, ok].map((q) => ell(q.J.pelvis[0], 180, 22, 3, '#05070d', 'opacity=".45"')).join('') + de.all + ok.all + (hope ? ra.body + box(rx) + ra.arms : box(rx + 24) + ra.all) + (hope ? '' : thumb('RAY', rx + 18, by + 2.6, 2.6, -3.6, 21.6)) + light(300, 86, 230, 0.72, 0.14);
+    const svg = far(room(t, { door: 1 }), hope) + [ra, de, ok].map((q) => ell(q.J.pelvis[0], 180, 22, 3, '#05070d', 'opacity=".45"')).join('') + (hope ? '' : ok.all + de.all) + (hope ? ra.body + box(rx) + ra.arms : box(rx + 24) + ra.all) + (hope ? '' : thumb('RAY', rx + 18, by + 2.6, 2.6, -3.6, 21.6)) + light(300, 86, 230, 0.72, 0.14);
     if (hope) { const u = clamp((t - C.hope) / 5); return { cam: [lerp(2.5, 3.3, u), rx, lerp(68, 62, u)], v: [lerp(1.5, 1.9, u), rx, lerp(84, 78, u)], svg }; }
-    if (t >= life.t - 0.1) return { cam: [2.0, 344, 80], v: [1.15, 342, 92], svg };
-    return { cam: [1.25, 300, 100], v: [0.66, 296, 96], svg };
+    if (t >= life.t - 0.1) return { cam: [2.0, 345, 80], v: [1.0, 348, 94], svg };
+    return { cam: [1.25, 300, 100], v: [0.58, 311, 96], svg };
   },
   11: (t) => {
     const inn = ease((t - C.door) / 0.9), tis = t > C.tissues, say = line('I did it.', 'SUSPECT');
@@ -376,7 +378,7 @@ const PANELS = {
     const svg = s.svg + su.all + (t > say.t - 0.3 ? '' : '');
     if (t > say.t - 0.3) return { cam: [2.0, 338, 66], v: [1.2, 338, 76], svg };
     if (tis) return { cam: [1.7, SR + 26, 92], v: [1.1, SR + 26, 94], svg };
-    return { cam: [0.96, 206, 90], v: [0.95, 318, 92], svg };
+    return { cam: [0.96, 206, 90], v: [0.92, 334, 92], svg };
   },
 };
 // Denise's writing hand, large, for the insert

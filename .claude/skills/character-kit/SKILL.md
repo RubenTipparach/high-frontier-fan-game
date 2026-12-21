@@ -271,6 +271,14 @@ page with Playwright (`NODE_PATH=$(npm root -g)`) and screenshot it.
   `wave` show the BACK of the hand, thumbs out: right for hands on one's own cheeks, wrong
   for surrendering or waving at the viewer.
 
+## One figure holding another's arm (owner 2026-12-21: "awkward arm position on okafor")
+
+Never shorten the reaching arm to make it fit (`len` is for limbs pointing at the viewer): it
+reads as a paddle stuck to the shoulder. Move the BODY to a forearm's length away, so the upper arm
+hangs down, the elbow sits by the waist, only the forearm goes out, and the hand lies along the
+forearm on the other's upper arm. The hand goes BEHIND the held arm
+(owner: "go behind her arm"): draw the holder first, so the fingers show only in the gap past it. Too close, and the elbow folds across the chest.
+
 ## Checks before showing anyone
 
 - Run the body-part checklist in the animatic skill's "Quality control" (outfit,
