@@ -355,3 +355,10 @@ in-repo sheet of only OUR cards is `docs/design/kits/all-colonist-cards.jpg`.
   fixing"). The straps run out UNDER the sleeve cap (within its radius of the
   shoulder joint) so the sleeve laps over the armhole at every arm angle; check a
   raised-arm pose, not just arms down.
+
+## Tailoring (owner: the coat's folds "dont seem cohesive")
+
+Collar, lapel and front edge are ONE garment: draw the front's edge as a single curve and
+reuse the same curve as the lapel's inner edge, so nothing steps or gaps. The collar wraps the
+neck, meets the lapel at a notch with one thin seam, and the lapel tapers out INTO the front
+edge at the waist. No free zigzag shapes laid on top. Do the same in side view.

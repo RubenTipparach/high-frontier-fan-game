@@ -460,12 +460,18 @@ export function buildParts(look) {
     ts.push({ d: `M-0.11,-1.76L0,-1.32L0.11,-1.76`, stroke: shade(vc, 0.62), width: 0.06 });
   }
   if (L.coat) {
-    // the open coat over the shirt: two fronts from the shoulder to the hip, wide
-    // lapels; the outer edge follows the torso outline so nothing shows beside it
-    const cc = slv, dk = shade(cc, 0.8);
+    // the open coat over the shirt: two fronts from the shoulder to the hip. The outer edge
+    // follows the torso outline so nothing shows beside it. Tailored as ONE garment (owner:
+    // the folds "dont seem cohesive"): the collar wraps the neck, a notch, then the lapel,
+    // whose inner edge IS the front's edge and which runs out into it at the waist.
+    const cc = slv, dk = shade(cc, 0.8), seam = shade(cc, 0.66);
+    const X = (k, d) => d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${f3(x * k)},${y}`);
     for (const k of [1, -1]) {
-      ts.push({ d: blob([[0.1, -1.79], [sw - 0.1, -1.75], [sw + 0.03, -1.6], [sw + 0.0, -1.38], [sw - 0.03, -1.05], [w + 0.05, -0.55], [hw + 0.07, 0.0], [0.24, 0.0], [0.23, -0.6], [0.2, -1.15]].map(([x, y]) => [x * k, y])), fill: cc });
-      ts.push({ d: `M${0.09 * k},-1.83L${0.2 * k},-1.84L${0.36 * k},-1.46L${0.27 * k},-1.38L${0.32 * k},-1.3L${0.2 * k},-0.86Z`, fill: dk });
+      const edge = 'C0.15,-1.45 0.21,-1.1 0.225,-0.66';      // the roll line, neck to waist
+      ts.push({ d: X(k, `M0.1,-1.8${edge}L0.24,0.0L${f2(hw + 0.07)},0.0C${f2(w + 0.05)},-0.4 ${f2(w + 0.04)},-0.7 ${f2(sw - 0.03)},-1.05C${f2(sw)},-1.25 ${f2(sw + 0.02)},-1.45 ${f2(sw + 0.02)},-1.6C${f2(sw)},-1.72 ${f2(sw - 0.1)},-1.75 0.2,-1.8Z`), fill: cc });
+      ts.push({ d: X(k, `M0.1,-1.8${edge}C0.27,-0.9 0.35,-1.15 0.375,-1.43L0.265,-1.5L0.14,-1.66Z`), fill: dk });      // lapel
+      ts.push({ d: X(k, `M0.1,-1.8L0.115,-1.9C0.17,-1.9 0.21,-1.88 0.235,-1.82L0.345,-1.55L0.265,-1.5L0.14,-1.66Z`), fill: dk });   // collar
+      ts.push({ d: X(k, `M0.125,-1.7L0.265,-1.5L0.345,-1.55`), stroke: seam, width: 0.018 });                       // the gorge seam and notch
     }
   }
   parts.torso = { bone: 'spine', layer: 30, shapes: ts };
@@ -771,7 +777,13 @@ function sideParts(sk, L) {
     ts.push({ d: `M-0.13,-1.8L0.16,-1.72L0.2,-1.54L0.02,-1.62L-0.16,-1.66Z`, fill: shade(cloth, 0.92) });
   }
   if (L.top === 'cardigan') ts.push({ d: `M-0.05,-1.8L0.16,-1.74L${f2(0.33 * k)},-1.0L0.1,-1.5Z`, fill: L.collar, clip: torso }, { d: `M-0.04,-1.74C0.08,-1.5 0.2,-1.2 ${f2(0.27 * k)},-0.98L${f2(0.17 * k)},-0.55L${f2(0.21 * k)},-0.1`, stroke: shade(cloth, 0.76), width: 0.05, clip: torso });
-  if (L.coat) ts.push({ d: blob(P0([[-0.08, -1.8], [-0.29, -1.58], [-0.34, -1.1], [-0.3, -0.5], [-0.32, 0.02], [0.18, 0.02], [0.17, -0.5], [0.16, -1.05], [0.12, -1.45], [0.04, -1.75]])), fill: slv }, { d: `M-0.12,-1.86L0.05,-1.8L${f2(0.23 * k)},-1.42L${f2(0.15 * k)},-1.36L${f2(0.19 * k)},-1.28L${f2(0.14 * k)},-0.86L-0.02,-1.5Z`, fill: shade(slv, 0.8) });
+  if (L.coat) {
+    const K = (d) => d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${f3(x * k)},${y}`), dk = shade(slv, 0.8), edge = 'C0.12,-1.5 0.18,-1.1 0.18,-0.66';
+    ts.push({ d: K(`M0.05,-1.78${edge}L0.18,0.02L-0.32,0.02C-0.29,-0.4 -0.33,-0.8 -0.34,-1.1C-0.34,-1.4 -0.3,-1.62 -0.12,-1.8Z`), fill: slv },
+      { d: K(`M0.05,-1.78${edge}C0.12,-0.9 0.03,-1.15 0.0,-1.42L0.05,-1.52Z`), fill: dk },
+      { d: K(`M0.06,-1.79L0.05,-1.86C-0.04,-1.93 -0.12,-1.9 -0.15,-1.84C-0.12,-1.7 -0.07,-1.6 -0.02,-1.5L0.05,-1.52Z`), fill: dk },
+      { d: K(`M0.055,-1.7L0.05,-1.52L-0.02,-1.5`), stroke: shade(slv, 0.66), width: 0.018 });
+  }
   parts.torso = { bone: 'spine', layer: 30, shapes: ts };
   parts.pelvis = { bone: 'root', layer: 25, shapes: [{ d: blob(P0([[-0.24, -0.14], [-0.3, 0.12], [-0.2, 0.34], [0.12, 0.34], [0.26, 0.12], [0.24, -0.14]])), fill: C.pants }] };
   const HS = L.flat ? ST.hand * 1.45 : ST.hand, RW = L.flat ? (HAND_WRIST * HU * HAND_SCALE * HS) / 2 : R.wr;
