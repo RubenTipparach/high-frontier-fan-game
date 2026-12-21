@@ -155,6 +155,12 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
   cap fills the frame; the AgX transform washes out blues, so planets need deep base
   colours; parent multi-part props to an empty and rotate the empty.
 
+**Period**
+- A parody stays true to its era: nothing on screen the period didn't have. A 90s
+  sitcom logo is plain chunky lettering with a regular apostrophe, never an emoji or
+  icon standing in for a letter (owner: "no rocket emoji, just regular apostrophe, 90s
+  didnt have emojis remember").
+
 **Sound and timing**
 - The cut follows the voice track. A natural read decides the panel lengths; say so when
   the runtime grows past the brief, and offer line cuts rather than faster speech.

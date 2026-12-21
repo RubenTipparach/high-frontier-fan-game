@@ -147,10 +147,9 @@ function logo(x, y, size, t, k = 1) {
   const st = `font-family="Luckiest Guy, Impact, sans-serif" font-size="${f(fs)}" fill="#ffd23f" stroke="#5a1a8a" stroke-width="${f(fs * 0.12)}" paint-order="stroke" stroke-linejoin="round"`;
   const sh2 = `font-family="Luckiest Guy, Impact, sans-serif" font-size="${f(fs)}" fill="#1a0a2a"`;
   const x0 = x - w1 / 2, ax = x0 + (TW.that + TW.ap / 2) * sc;
-  const l1 = `THAT<tspan fill-opacity="0" stroke-opacity="0">'</tspan>S ALL,`;
+  const l1 = `THAT'S ALL,`;   // a plain apostrophe: no emoji or icon in a 90s logo
   return `<g transform="translate(${f(x)} ${f(y)}) scale(${f(k)}) translate(${f(-x)} ${f(-y)})">`
     + `<text x="${f(x0 + fs * 0.06)}" y="${f(y + fs * 0.06)}" ${sh2}>${l1}</text><text x="${f(x0)}" y="${f(y)}" ${st}>${l1}</text>`
-    + rocket(ax, y - fs * 0.62, fs * 0.05, t)
     + `<text x="${f(x + fs * 0.08)}" y="${f(y + fs * 1.0 + fs * 0.06)}" text-anchor="middle" ${sh2} font-size="${f(fs * 1.25)}">FRICKS!</text>`
     + `<text x="${f(x)}" y="${f(y + fs * 1.0)}" text-anchor="middle" ${st} font-size="${f(fs * 1.25)}" fill="#ff5fa2">FRICKS!</text></g>`;
 }
