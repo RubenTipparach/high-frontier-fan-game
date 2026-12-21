@@ -15,3 +15,5 @@ scratchpad/
 __pycache__/
 *.pyc
 tools/animatic/*/aud/
+tools/animatic/*/keys/*.jpg
+tools/animatic/*/keys/v/
