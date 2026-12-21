@@ -62,7 +62,8 @@ function profile(who, t, o) {
 // (a listener's shoulder) is also dark: it is outside the lamp's pool.
 const far = (svg, big) => `<g filter="url(#${big ? 'farB' : 'farA'})">${svg}</g>`;
 const near = (svg) => `<g filter="url(#nearF)">${svg}</g>`;
-// A held sheet or box: the hand is BEHIND it, the thumb lies over the front edge.
+// A thumb over the near edge of something shown to us (the photo, a box in profile). When we
+// see the BACK of what someone holds, their fingers are on our side: use the 'grip' hand on top.
 const thumb = (who, x, y, dx, dy, h) => `<path d="M${f(x)} ${f(y)}l${f(dx)} ${f(dy)}" stroke="${CAST[who].skin}" stroke-width="${f(h * 0.125)}" stroke-linecap="round"/>`;
 const headOf = (r) => [r.J.headBase[0], r.J.headBase[1] - 0.47 * r.h];
 const rect = (x, y, w, h, fill, x2 = '') => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" ${x2}/>`;
@@ -242,10 +243,10 @@ const PANELS = {
   1: (t) => {
     const a = line("Wallet's").t, close = t >= C.sad1 && t < C.beat, last = t >= C.beat;
     const down = t > C.look - 0.2;
-    const ok = person('OKAFOR', t, { x: 222, foot: 158, h: 16.5, face: last ? 'deadpan' : 'neutral', turn: last ? -0.85 : 0, hands: { L: 'relaxed', R: 'relaxed' }, to: { L: [232, 113] }, handAbs: { L: -190 }, rot: { head: last ? -3 : (t < a + 2 ? 8 : 0) } });
+    const ok = person('OKAFOR', t, { x: 222, foot: 158, h: 16.5, face: last ? 'deadpan' : 'neutral', turn: last ? -0.85 : 0, hands: { L: 'grip', R: 'relaxed' }, to: { L: [235, 110] }, handAbs: { L: 112 }, rot: { head: last ? -3 : (t < a + 2 ? 8 : 0) } });
     const ray = person('RAY', t, { x: 100, foot: 160, h: 17, face: 'sad', rot: { head: down ? -8 : 0, upperL: -4, foreL: 8, upperR: 4, foreR: -8 } });
-    const pad = G(231, 107, 0.7, -8, rect(-5, -7, 10, 13, '#e9e2cf', 'rx=".8"') + rect(-5, -7, 10, 2.4, '#2a2f3a'));
-    const svg = (close || last ? far(alley(t) + tape(), true) : alley(t) + tape()) + ell(100, 160.5, 17, 3, '#05070d', 'opacity=".5"') + ell(222, 158.5, 17, 3, '#05070d', 'opacity=".5"') + ray.all + ok.all + pad + thumb('OKAFOR', 228, 109, 2.4, -2.2, 16.5);
+    const pad = G(231, 107, 0.7, -8, rect(-5, -7, 10, 13, '#c9b48a', 'rx=".8"') + rect(-5, -7, 10, 1.6, '#e9e2cf'));
+    const svg = (close || last ? far(alley(t) + tape(), true) : alley(t) + tape()) + ell(100, 160.5, 17, 3, '#05070d', 'opacity=".5"') + ell(222, 158.5, 17, 3, '#05070d', 'opacity=".5"') + ray.all + ok.body + pad + ok.arms;
     const push = ease((t - C.sad1) / 3);
     if (close) return { cam: [lerp(2.7, 3.1, push), 100, 68], v: [lerp(1.7, 1.9, push), 100, 76], svg: svg + light(92, 64, 150, 0.7, 0.16), fx: rain(t, 90, 0.35) };
     if (last) return { cam: [2.7, 222, 68], v: [1.7, 222, 76], svg: svg + light(222, 70, 150, 0.6, 0.06), fx: rain(t, 90, 0.35) };
@@ -297,7 +298,7 @@ const PANELS = {
     const swing = t >= w.t - 0.1 && t < C.beat6b;
     const r = { ...rayRest, face: 'sad', rot: { head: t > si.t ? 8 : 3 } };
     if (t < m.t - 0.15) {   // over Ray's shoulder: she rises into frame, hands up
-      const d = { stand: up > 0.5, root: lerp(SIT, 124, up), face: up > 0.4 ? 'shout' : 'frown', hands: up > 0.4 ? { L: 'open', R: 'open' } : {}, to: up > 0.4 ? { L: [DX + 23, 78], R: [DX - 23, 78] } : onTable(DX, 6), bend: up > 0.4 ? { L: 1, R: -1 } : {}, handAbs: up > 0.4 ? { L: -170, R: 170 } : {} };
+      const d = { stand: up > 0.5, root: lerp(SIT, 124, up), face: up > 0.4 ? 'shout' : 'frown', hands: up > 0.4 ? { L: 'palm', R: 'palm' } : {}, to: up > 0.4 ? { L: [DX + 23, 78], R: [DX - 23, 78] } : onTable(DX, 6), bend: up > 0.4 ? { L: 1, R: -1 } : {}, handAbs: up > 0.4 ? { L: -170, R: 170 } : {} };
       const s = ots(t, 'DENISE', d);
       return { cam: [lerp(1.75, 2.05, up), DX - 22, lerp(84, 70, up)], v: [lerp(1.12, 1.25, up), DX - 10, lerp(88, 74, up)], svg: s.svg };
     }
@@ -330,10 +331,10 @@ const PANELS = {
     }
     if (t > ask.t + 2.45) return { ...oDen(0.3), svg: ots(t, 'DENISE', { ...denRest, face: 'surprised' }).svg };
     // he reads it: a hand down each side, fingers behind the pages, thumbs over the front
-    const u = clamp((t - C.read) / 5), h = 26, py = 107, hw = 11.4;
-    const me = { face: t > C.beat8 ? 'cry' : 'sad', rot: { head: t > C.beat8 ? 0 : 6 }, to: { L: [RX + hw + 3, py + 9], R: [RX - hw - 3, py + 9] }, handAbs: { L: -200, R: 200 }, len: { upperL: 0.72, upperR: 0.72, foreL: 0.72, foreR: 0.72 } };
-    const pages = G(RX, py, 0.86, 1, rect(-12.6, -16, 25, 32, '#cfc7b0', 'transform="rotate(3)"') + rect(-12.5, -16, 25, 32, '#e2dac4', 'transform="rotate(-1.5)"') + rect(-12.5, -16, 25, 32, '#f4efdf') + rect(-12.5, -16, 25, 4, '#e4dcc4'));
-    const s = ots(t, 'RAY', me, { top: () => pages + thumb('RAY', RX + hw + 1.6, py + 4.4, -4.6, -3, h) + thumb('RAY', RX - hw - 1.6, py + 4.4, 4.6, -3, h) });
+    const u = clamp((t - C.read) / 5), py = 107, hw = 11.4;
+    const me = { face: t > C.beat8 ? 'cry' : 'sad', rot: { head: t > C.beat8 ? 0 : 6 }, hands: { L: 'grip', R: 'grip' }, to: { L: [RX + hw + 7.5, py + 7], R: [RX - hw - 7.5, py + 7] }, handAbs: { L: 118, R: -118 }, len: { upperL: 0.72, upperR: 0.72, foreL: 0.72, foreR: 0.72 } };
+    const pages = G(RX, py, 0.86, 1, rect(-12.6, -16, 25, 32, '#cfc7b0', 'transform="rotate(3)"') + rect(-12.5, -16, 25, 32, '#e2dac4', 'transform="rotate(-1.5)"') + rect(-12.5, -16, 25, 32, '#f4efdf'));
+    const s = ots(t, 'RAY', me, { props: pages });
     return { cam: [lerp(1.75, 2.4, u), lerp(RX + 26, RX + 8, u), lerp(92, 90, u)], v: [lerp(1.12, 1.45, u), RX + 10, 92], svg: s.svg };
   },
   9: (t) => {
@@ -360,10 +361,9 @@ const PANELS = {
     const ok = person('OKAFOR', t, { turn: t >= life.t - 0.1 && !hope ? -0.85 : 0, x: 375, foot: 178, h: 21.6, face: 'deadpan', to: { R: [de.J.elL[0] + 3, de.J.elL[1] - 4] }, bend: { R: -1 }, len: { upperR: 0.7, foreR: 0.72 }, hands: { R: 'relaxed' }, handAbs: { R: 70 } });
     const face = hope || t < life.t ? 'hopeful' : 'sad', by = 109;
     const box = (x) => tissueBox(x, by, 1);
-    const ra = hope ? person('RAY', t, { x: rx, foot: 180, h: 21.6, turn: 0.85, face, to: { L: [rx + 11, by + 5], R: [rx - 11, by + 5] }, handAbs: { L: -235, R: 235 }, rot: { head: 4 } })
+    const ra = hope ? person('RAY', t, { x: rx, foot: 180, h: 21.6, turn: 0.85, face, hands: { L: 'grip', R: 'grip' }, to: { L: [rx + 14, by + 1], R: [rx - 14, by + 1] }, handAbs: { L: 96, R: -96 }, rot: { head: 4 } })
       : profile('RAY', t, { x: rx, root: 180 - 3.55 * 21.6, h: 21.6, stand: true, face, rot: { thighR: -3, thighL: 5 }, to: { R: [rx + 15, by + 3.6], L: [rx + 17, by + 3.4] }, handAbs: { R: -94, L: -94 } });
-    const held = hope ? box(rx) + thumb('RAY', rx + 10, by - 0.5, -3.4, -1.6, 21.6) + thumb('RAY', rx - 10, by - 0.5, 3.4, -1.6, 21.6) : '';
-    const svg = far(room(t, { door: 1 }), hope) + [ra, de, ok].map((q) => ell(q.J.pelvis[0], 180, 22, 3, '#05070d', 'opacity=".45"')).join('') + de.all + ok.all + (hope ? '' : box(rx + 24)) + ra.all + (hope ? '' : thumb('RAY', rx + 18, by + 2.6, 2.6, -3.6, 21.6)) + held + light(300, 86, 230, 0.72, 0.14);
+    const svg = far(room(t, { door: 1 }), hope) + [ra, de, ok].map((q) => ell(q.J.pelvis[0], 180, 22, 3, '#05070d', 'opacity=".45"')).join('') + de.all + ok.all + (hope ? ra.body + box(rx) + ra.arms : box(rx + 24) + ra.all) + (hope ? '' : thumb('RAY', rx + 18, by + 2.6, 2.6, -3.6, 21.6)) + light(300, 86, 230, 0.72, 0.14);
     if (hope) { const u = clamp((t - C.hope) / 5); return { cam: [lerp(2.5, 3.3, u), rx, lerp(68, 62, u)], v: [lerp(1.5, 1.9, u), rx, lerp(84, 78, u)], svg }; }
     if (t >= life.t - 0.1) return { cam: [2.0, 344, 80], v: [1.15, 342, 92], svg };
     return { cam: [1.25, 300, 100], v: [0.66, 296, 96], svg };
@@ -372,7 +372,7 @@ const PANELS = {
     const inn = ease((t - C.door) / 0.9), tis = t > C.tissues, say = line('I did it.', 'SUSPECT');
     const bx = tis ? SR + 56 : SR + 40;
     const s = sideShot(t, { ...sRay, face: tis ? 'hopeful' : 'sad', to: { ...sRay.to, R: [tis ? SR + 41 : SR + 25, SY - 3] }, handAbs: { R: -95, L: -80 } }, null, { empty: true, door: clamp((t - C.door + 0.1) / 0.3), lamp: -1, lampX: 188, light: light(t > say.t - 0.3 ? 330 : lerp(150, 215, inn * (tis ? 0 : 1)), 88, 235, 0.72, 0.15), props: tissueBox(bx, SY + 1, 0.8) });
-    const su = person('SUSPECT', t, { turn: -0.8, x: lerp(372, 338, inn), foot: 184, h: 22.5, face: t > C.tissues + 0.4 ? 'surprised' : 'frown', hands: { L: 'open', R: 'open' }, to: t > say.t - 0.1 ? { L: [364, 66], R: [312, 66] } : {}, bend: { L: 1, R: -1 } });
+    const su = person('SUSPECT', t, { turn: -0.8, x: lerp(372, 338, inn), foot: 184, h: 22.5, face: t > C.tissues + 0.4 ? 'surprised' : 'frown', hands: { L: 'palm', R: 'palm' }, to: t > say.t - 0.1 ? { L: [364, 66], R: [312, 66] } : {}, bend: { L: 1, R: -1 } });
     const svg = s.svg + su.all + (t > say.t - 0.3 ? '' : '');
     if (t > say.t - 0.3) return { cam: [2.0, 338, 66], v: [1.2, 338, 76], svg };
     if (tis) return { cam: [1.7, SR + 26, 92], v: [1.1, SR + 26, 94], svg };

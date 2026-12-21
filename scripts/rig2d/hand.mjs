@@ -169,6 +169,11 @@ export const HAND_POSES = {
   relaxed: { rot: { i1: -2, m1: 0, r1: 2, p1: 4, t1: 14, t2: 6 }, len: { i3: 0.85, m3: 0.85, r3: 0.85, p3: 0.85, i2: 0.92, m2: 0.92, r2: 0.92, p2: 0.92 } },
   open: { rot: { i1: -10, m1: -2, r1: 6, p1: 14, t1: -28, t2: -8 } },
   wave: { rot: { i1: -4, m1: 0, r1: 3, p1: 7, t1: -16, t2: -6 } },
+  // the PALM toward the viewer: the open hand turned over. Hands up facing the camera use
+  // this one, so the thumbs point IN toward the head (owner); open / wave show the back.
+  palm: { rot: { i1: -10, m1: -2, r1: 6, p1: 14, t1: -28, t2: -8 }, flip: true },
+  // gripping the edge of a sheet or box from our side: fingers only, the thumb is behind it
+  grip: { rot: { i1: -3, m1: 0, r1: 2, p1: 5, t1: 40, t2: 30, t3: 20 }, len: { i3: 0.8, m3: 0.8, r3: 0.8, p3: 0.8, t1: 0.5, t2: 0.4, t3: 0.3 } },
   fist: { rot: { ...THUMB_IN }, len: FIST_LEN, thumbFront: true },
   point: { rot: { ...THUMB_IN }, len: { ...FIST_LEN, i1: 1, i2: 1, i3: 1 }, thumbFront: true },
   // pointing with the arm out sideways: the same hand turned over so the index

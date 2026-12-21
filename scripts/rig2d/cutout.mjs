@@ -169,7 +169,7 @@ export const OPTIONS = {
   moustache: [false, true], stubble: [false, true], eyebags: [false, true],
   topPattern: ['', 'hibiscus'],
   flat: [false, true],                    // no shade crescents: flat colour only           // a print on the top (patternColor): a Hawaiian shirt
-  hand: ['relaxed', 'open', 'wave', 'fist', 'point', 'peace', 'thumb', 'ok', 'hold', 'pinch', 'flat'],   // HAND_POSE_NAMES
+  hand: ['relaxed', 'open', 'wave', 'palm', 'grip', 'fist', 'point', 'peace', 'thumb', 'ok', 'hold', 'pinch', 'flat'],   // HAND_POSE_NAMES
 };
 
 // ---- parts -------------------------------------------------------------------------

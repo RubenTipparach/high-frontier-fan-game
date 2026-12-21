@@ -262,10 +262,14 @@ page with Playwright (`NODE_PATH=$(npm root -g)`) and screenshot it.
   hair is drawn for receding, topbun, buzz and bald; beards, hats and jackets are not
   drawn from the side yet. See them all in `tools/animatic/good-cop-sad-cop/views.html`.
 - **Holding something** (owner: "his hands arent holding the note pad"): a hand NEXT to
-  a sheet is not holding it. Draw the arms and hands first, wrists just outside the
-  edges and the hands angled in, then the sheet over the fingers, then a thumb over the
-  sheet's front edge (`thumb()` in good-cop-sad-cop/anim.js). A box in profile rests ON
-  the hands, thumb up its side.
+  a sheet is not holding it. "Thumbs go on the inside when holding paper": the thumb is on
+  the HOLDER's side. When we see the back of the page someone is reading, draw the page
+  first, then the `grip` hand over its edge (fingers only, wrist well outside the edge). A
+  thumb shows only on something held up for US to see. A box in profile rests ON the hand.
+- **Which way the thumbs point** (owner: "if palm is facing camera, thumbs face in"): hands
+  up, fingers up, palms to camera: thumbs point IN toward the head (`palm`). `open` and
+  `wave` show the BACK of the hand, thumbs out: right for hands on one's own cheeks, wrong
+  for surrendering or waving at the viewer.
 
 ## Checks before showing anyone
 
