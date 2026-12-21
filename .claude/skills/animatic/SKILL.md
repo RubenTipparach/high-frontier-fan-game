@@ -53,7 +53,7 @@ Generated files (`.cache`, `sets/`, `vo/`, `out/`, `track.wav`, `schedule.json`,
 the schedule), then rewrite the panels in `voices.py`, `anim.js` and `mix.py`, the sets in
 `render_sets.py`, and `storyboard.json`.
 
-**Final cuts (owner 2026-12-21: "keep the final cut of this and final cut of bernal family").** A cut the owner keeps is committed as `<episode>/final/<episode>-wide.mp4` and `-vertical.mp4` (`out/` is git-ignored). Kept: `return-to-office/final/`, `thats-all-fricks/final/`. Rebuild into `out/` freely; only copy to `final/` when the owner says that cut is the one.
+**Final cuts (owner 2026-12-21: "keep the final cut of this and final cut of bernal family").** A cut the owner keeps is committed as `<episode>/final/<episode>-wide.mp4` and `-vertical.mp4` (`out/` is git-ignored). Kept: `return-to-office/final/`, `thats-all-fricks/final/`. Rebuild into `out/` freely; only copy to `final/` when the owner says that cut is the one. To rebuild an older cut, check out its commit in a `git worktree` and run `build.sh` there; first stop any `http.server 8142` left by another build (`pgrep -fa 'http.server 8142'`), or the frames load the wrong checkout and every frame logs `ERR Unexpected token '<'`.
 
 **Station sets from Pale-Blue-Dot (owner 2026-12-12: "Port over my station ... so we can use
 various scenes from it").** The owner's `pale-blue-dot` repo has a three.js station mockup
