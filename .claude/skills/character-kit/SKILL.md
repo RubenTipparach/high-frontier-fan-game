@@ -87,6 +87,11 @@ and asked that every character-design critique land in this skill.
   wrist radius is set to half the hand rig's wrist width (`HAND_WRIST`), so the
   sleeve narrows into the hand. Check both: no step at the wrist, and the hand
   no bigger than the face is tall.
+- **Patterns must read at small size, as the pattern** ("why does he have an ex").
+  Argyle is a tiled field of diamonds tip to tip in two tones of the vest colour; the
+  thin crossing overcheck lines were drawn once across the whole vest and read as a
+  big X, so they are gone. Any pattern: check it on a figure about 100 px tall, and
+  if a single stroke dominates it, cut it.
 - **Arms at rest hug the body, elbows soft, hands at the SIDE of the thigh**
   ("his arms are kinda weird"). Not dead straight, not splayed out, not crossed
   in front of the hips. In animatic code the rest arms are

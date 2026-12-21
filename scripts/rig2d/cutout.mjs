@@ -365,8 +365,13 @@ export function buildParts(look) {
     ts.push({ d: blob(sym([[0.0, -1.32], [0.12, -1.74], [sw - 0.24, -1.72], [sw - 0.22, -1.5], [sw - 0.14, -1.22], [w * 0.98, -0.55], [hw * 0.98, -0.12], [0.2, -0.07]])), fill: vc, shade: true });
     if (L.vest === 'argyle') {
       const dk = shade(vc, 0.72);
-      for (const [x, y] of [[0, -0.98], [-0.2, -0.66], [0.2, -0.66], [0, -0.34], [-0.26, -1.2], [0.26, -1.2]]) ts.push({ d: `M${f2(x)},${f2(y - 0.15)}L${f2(x + 0.1)},${f2(y)}L${f2(x)},${f2(y + 0.15)}L${f2(x - 0.1)},${f2(y)}Z`, fill: dk });
-      ts.push({ d: `M-0.3,-1.12L0.3,-0.42M0.3,-1.12L-0.3,-0.42`, stroke: L.collar, width: 0.015 });
+      // a real argyle: a tiled field of diamonds tip to tip in two tones. No crossing
+      // lines: drawn once across the vest they read as a big X (owner: "why does he
+      // have an ex")
+      const lt = shade(vc, 1.18);
+      const dia = (x, y, c) => ts.push({ d: `M${f2(x)},${f2(y - 0.15)}L${f2(x + 0.1)},${f2(y)}L${f2(x)},${f2(y + 0.15)}L${f2(x - 0.1)},${f2(y)}Z`, fill: c });
+      for (const y of [-1.1, -0.8, -0.5]) for (const x of [-0.2, 0, 0.2]) dia(x, y, dk);
+      for (const y of [-0.95, -0.65]) for (const x of [-0.1, 0.1]) dia(x, y, lt);
     }
     ts.push({ d: `M-${f2(hw * 0.97)},-0.2L${f2(hw * 0.97)},-0.2`, stroke: shade(vc, 0.7), width: 0.06 });
     ts.push({ d: `M-0.12,-1.74L0,-1.32L0.12,-1.74`, stroke: shade(vc, 0.7), width: 0.04 });
