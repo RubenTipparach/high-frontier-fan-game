@@ -1,0 +1,17 @@
+<!doctype html><html><body style="margin:0;background:#8fa0ab"><svg id="s" viewBox="0 0 400 225" width="1600" height="900"></svg>
+<script type="module">
+// The kit's other views on this cast: side (standing, sitting), three-quarter, back; side faces.
+import { drawCutout, restPose } from '/scripts/rig2d/cutout.mjs';
+import { RAY, DENISE } from './cast.js';
+let o = '', n = 0; const d = (look, pose, flip) => { const g = drawCutout({ id: 'v' + n++, look, pose }); o += flip ? `<g transform="translate(${2 * pose.root[0]} 0) scale(-1 1)">${g}</g>` : g; };
+const sit = { thighR: -88, thighL: -84, shinR: 88, shinL: 80, upperR: -30, foreR: -60, upperL: -38, foreL: -50 };
+d({ ...RAY, view: 'side' }, restPose(40, 150, 20));
+d({ ...RAY, view: 'side' }, { ...restPose(95, 150, 20), root: [95, 112], rot: sit });
+d({ ...DENISE, view: 'side' }, { ...restPose(175, 150, 20), root: [175, 112], rot: sit }, 1);
+d({ ...DENISE, view: 'side' }, restPose(220, 150, 20), 1);
+d({ ...RAY, turn: 1 }, restPose(262, 150, 20)); d({ ...DENISE, turn: -1 }, restPose(305, 150, 20));
+d({ ...RAY, view: 'back' }, restPose(345, 150, 20)); d({ ...DENISE, view: 'back' }, restPose(382, 150, 20));
+['sad', 'cry', 'hopeful', 'frown'].forEach((f, i) => d({ ...RAY, view: 'side', face: f }, { ...restPose(0, 0, 26), root: [28 + i * 34, 258] }));
+[['neutral', ''], ['neutral', 'AI'], ['neutral', 'O'], ['shout', ''], ['deadpan', ''], ['smile', '']].forEach(([f, m], i) => d({ ...DENISE, view: 'side', face: f, mouth: m }, { ...restPose(0, 0, 26), root: [170 + i * 38, 258] }, 1));
+document.getElementById('s').innerHTML = o; window.ready = true;
+</script></body></html>

@@ -8,6 +8,9 @@
 <feComposite in="blur" in2="SourceAlpha" operator="in" result="sh"/><feFlood flood-color="#0a1030" flood-opacity=".38"/><feComposite in2="sh" operator="in" result="tint"/>
 <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="tint"/></feMerge></filter>
 <filter id="soft"><feGaussianBlur stdDeviation="2.4"/></filter>
+<!-- depth of field: a little soft behind a two-shot, softer behind a close-up, softest and dark right by the camera -->
+<filter id="farA" filterUnits="userSpaceOnUse" x="-140" y="-140" width="640" height="500"><feGaussianBlur stdDeviation="0.8"/></filter><filter id="farB" filterUnits="userSpaceOnUse" x="-140" y="-140" width="640" height="500"><feGaussianBlur stdDeviation="1.7"/></filter>
+<filter id="nearF" filterUnits="userSpaceOnUse" x="-140" y="-140" width="640" height="500" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2.3"/><feColorMatrix type="matrix" values=".34 0 0 0 .01  0 .33 0 0 .015  0 0 .38 0 .03  0 0 0 1 0"/></filter>
 <radialGradient id="vg" cx="50%" cy="50%" r="72%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".6"/></radialGradient>
 <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26364a"/><stop offset="1" stop-color="#3a4f63"/></linearGradient>
 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1428"/><stop offset="1" stop-color="#3b4f78"/></linearGradient>

@@ -257,3 +257,20 @@ the marks.
   `art/sfx/CREDITS.md`. Check a laugh clip has no talking with the faster-whisper
   VAD (`vad_filter=True` finds 0 s of speech); whisper's text is useless on
   noise, it invents words.
+
+## Two people talking: staging, depth, voices (owner, 2026-12-21, "Good Cop, Sad Cop")
+
+- **They face EACH OTHER** ("the interview needs to be face to face"). Never seat two
+  people side by side toward the camera. Use a side-on two-shot (both in profile) for
+  business and held beats, and shot / reverse shot over the listener's shoulder for lines
+  that land. Keep the camera on one side: whoever looks screen right always does.
+  In 9:16, bring the two closer together or cut the held two-shot into shot / reverse.
+  `sideShot()` and `ots()` in `good-cop-sad-cop/anim.js` do both from the same options.
+- **Depth of field** ("use depth blur to give it depth"): the speaker is sharp, the wall is
+  a little soft in a two-shot and softer in a close-up, and the listener's shoulder is the
+  softest and darkest. Filters `farA`, `farB`, `nearF` in the episode's index.html.
+- **Voices must be clear over the score** ("hard to hear"). Do not pitch a dull voice down
+  for gravel. Audition several over the actual music, compare energy at 1 to 5 kHz and the
+  whisper transcript, then cut 280 Hz, lift 3 kHz, compress, and duck the music about 11 dB.
+- Check the mix for dead seconds: a cue looked up by its words can find an earlier line that
+  contains the same words ("I did it.").

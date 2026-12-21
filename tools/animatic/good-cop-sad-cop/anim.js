@@ -29,7 +29,7 @@ function mouthAt(who, t) {
 // Returns the figure in two halves so a table can sit between them: body, arms.
 const ARMS = /^(upper|fore|hand)/, BODY = /^(?!upper|fore|hand)/;
 function person(who, t, o = {}) {
-  const look = { ...CAST[who], face: o.face || CAST[who].face, hands: { L: 'relaxed', R: 'relaxed', ...(o.hands || {}) }, ...(o.look || {}) };
+  const look = { ...CAST[who], face: o.face || CAST[who].face, hands: { L: 'relaxed', R: 'relaxed', ...(o.hands || {}) }, ...(o.turn ? { turn: o.turn } : {}), ...(o.look || {}) };
   const m = mouthAt(who, t); if (m) look.mouth = m;
   const sk = skeletonFor(look), h = o.h || 26;
   let p = { ...restPose(o.x, o.foot || 0, h), rot: { upperL: -4, foreL: 10, upperR: 4, foreR: -10, ...(o.rot || {}) } };
@@ -39,9 +39,31 @@ function person(who, t, o = {}) {
   if (o.behind) p.armsBehind = o.behind;
   for (const s of ['L', 'R']) if (o.to && o.to[s]) p = reach(sk, p, s, o.to[s], { bend: (o.bend && o.bend[s]) ?? (s === 'L' ? -1 : 1) });
   if (o.handRot) p.rot = { ...p.rot, ...o.handRot };
+  // handAbs: the way the hand points on screen (0 down, 180 up), whatever the arm does
+  for (const s of ['L', 'R']) if (o.handAbs && o.handAbs[s] !== undefined) p.rot = { ...p.rot, ['hand' + s]: o.handAbs[s] - fk(sk, p).world['fore' + s] };
   const id = who + (o.id || ''), wrap = (g) => `<g filter="url(#figshade)" data-who="${who}">${g}</g>`;
   return { J: fk(sk, p).joints, h, all: wrap(drawCutout({ id, look, pose: p })), body: wrap(drawCutout({ id: id + 'b', look, pose: p, only: BODY })), arms: wrap(drawCutout({ id: id + 'a', look, pose: p, only: ARMS })) };
 }
+// The same puppet in profile (the kit's side view, drawn facing right). dir -1 faces left.
+// R is the near arm, L the far one; targets are given in scene units either way.
+const SITTING = { thighR: -88, thighL: -85, shinR: 90, shinL: 80 };
+function profile(who, t, o) {
+  const look = { ...CAST[who], view: 'side', face: o.face || CAST[who].face, hands: { L: 'relaxed', R: 'relaxed', ...(o.hands || {}) } };
+  const m = mouthAt(who, t); if (m) look.mouth = m;
+  const sk = skeletonFor(look), h = o.h, dir = o.dir || 1, mx = (x) => (dir < 0 ? 2 * o.x - x : x);
+  let p = { ...restPose(o.x, 0, h), root: [o.x, o.root + (o.stand ? 0 : Math.sin(t * 1.7 + who.length) * 0.18)], rot: { ...(o.stand ? {} : SITTING), ...(o.rot || {}) } };
+  for (const s of ['L', 'R']) if (o.to && o.to[s]) p = reach(sk, p, s, [mx(o.to[s][0]), o.to[s][1]], { bend: (o.bend && o.bend[s]) ?? 1 });
+  for (const s of ['L', 'R']) if (o.handAbs && o.handAbs[s] !== undefined) p.rot = { ...p.rot, ['hand' + s]: o.handAbs[s] - fk(sk, p).world['fore' + s] };
+  const J = Object.fromEntries(Object.entries(fk(sk, p).joints).map(([k, v]) => [k, [mx(v[0]), v[1]]]));
+  const g = drawCutout({ id: who + 'sd' + (o.id || ''), look, pose: p });
+  return { J, h, all: `<g filter="url(#figshade)">${dir < 0 ? `<g transform="translate(${f(2 * o.x)} 0) scale(-1 1)">${g}</g>` : g}</g>` };
+}
+// Depth of field: whatever is not at the speaker's distance goes soft. The near layer
+// (a listener's shoulder) is also dark: it is outside the lamp's pool.
+const far = (svg, big) => `<g filter="url(#${big ? 'farB' : 'farA'})">${svg}</g>`;
+const near = (svg) => `<g filter="url(#nearF)">${svg}</g>`;
+// A held sheet or box: the hand is BEHIND it, the thumb lies over the front edge.
+const thumb = (who, x, y, dx, dy, h) => `<path d="M${f(x)} ${f(y)}l${f(dx)} ${f(dy)}" stroke="${CAST[who].skin}" stroke-width="${f(h * 0.125)}" stroke-linecap="round"/>`;
 const headOf = (r) => [r.J.headBase[0], r.J.headBase[1] - 0.47 * r.h];
 const rect = (x, y, w, h, fill, x2 = '') => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" ${x2}/>`;
 const path = (d, fill, x2 = '') => `<path d="${d}" fill="${fill}" ${x2}/>`;
@@ -69,9 +91,9 @@ function room(t, o = {}) {
   // painted cinder blocks: joints only, two tones apart
   for (let y = -132; y < 120; y += 14) { s += `<line x1="-300" x2="700" y1="${y}" y2="${y}" stroke="#1f2e40" stroke-width=".5" opacity=".7"/>`; const off = (y / 14) % 2 ? 0 : 15; for (let x = -290 + off; x < 700; x += 30) s += `<line x1="${x}" x2="${x}" y1="${y}" y2="${y + 14}" stroke="#1f2e40" stroke-width=".5" opacity=".6"/>`; }
   s += rect(-300, 92, 1000, 70, '#22303f') + rect(-300, 91, 1000, 1.6, '#51677a') + rect(-300, 160, 1000, 300, '#161d27');
-  // the one-way mirror
-  s += rect(121, 14, 78, 48, '#121a24') + rect(124, 17, 72, 42, 'url(#glass)') + path('M130 59 L150 17 H160 L140 59Z M166 59 L186 17 H190 L170 59Z', '#8fb0cc', 'opacity=".12"');
-  s += clock(262, 30, 9, t);
+  // the one-way mirror (on one wall only)
+  if (o.mirror !== false) s += rect(121, 14, 78, 48, '#121a24') + rect(124, 17, 72, 42, 'url(#glass)') + path('M130 59 L150 17 H160 L140 59Z M166 59 L186 17 H190 L170 59Z', '#8fb0cc', 'opacity=".12"');
+  if (o.clock !== false) s += clock(262, 30, 9, t);
   // the door
   const dx = 330, open = o.door || 0;
   s += rect(dx - 4, 12, 62, 150, '#141c26');
@@ -84,8 +106,8 @@ function room(t, o = {}) {
   return s;
 }
 const chair = (x) => rect(x - 17, 84, 34, 50, '#1a232d', 'rx="3"') + rect(x - 14, 88, 28, 40, '#263340', 'rx="2"');
-function table() {
-  return path(`M52 ${TY} H268 L284 ${TY + 13} H36Z`, '#7d8d99') + path(`M52 ${TY} H268 L269.5 ${TY + 1.2} H50.5Z`, '#a4b3bd') + rect(36, TY + 13, 248, 4, '#56646f') + rect(40, TY + 17, 240, 260, 'url(#metal)');
+function table(a = 52, b = 268) {
+  return path(`M${a} ${TY} H${b} L${b + 16} ${TY + 13} H${a - 16}Z`, '#7d8d99') + path(`M${a} ${TY} H${b} L${b + 1.5} ${TY + 1.2} H${a - 1.5}Z`, '#a4b3bd') + rect(a - 16, TY + 13, b - a + 32, 4, '#56646f') + rect(a - 12, TY + 17, b - a + 24, 260, 'url(#metal)');
 }
 // the desk lamp: base on the table, gooseneck, a shade that turns. dir -1 aims at Ray, +1 at Denise.
 function lamp(dir, t) {
@@ -171,33 +193,59 @@ function obsRoom() {
 
 // ---- panels. Each returns { cam:[scale, cx, cy], v:[scale, cx, cy] for 9:16, svg, fx }
 const wide = [1, 160, 90];
-// Ray and Denise at the table. r / d: person options, or null
-function duo(t, r, d, o = {}) {
-  const pr = r && person('RAY', t, { x: RX, root: SIT, h: 26, ...r }), pd = d && person('DENISE', t, { x: DX, root: SIT, h: 25, ...d });
-  let s = room(t, o) + (r && !r.stand ? chair(pr.J.pelvis[0]) : '') + (d && !d.stand ? chair(pd.J.pelvis[0]) : '');
-  s += (pr ? pr.body : '') + (pd ? pd.body : '');
-  if (o.armsBack) s += (pr ? pr.arms : '') + (pd ? pd.arms : '');
-  s += table() + (o.props || '') + (o.armsBack ? '' : (pr ? pr.arms : '') + (pd ? pd.arms : '')) + (o.top ? o.top(pr, pd) : '');
+// ---- the interview: the two of them face EACH OTHER, never the camera side by side.
+// Ray always looks screen right, Denise screen left (the camera stays on one side).
+// sideShot: both in profile across the table. over: one of them three-quarter on, over the
+// other one's dark, soft shoulder. Same options as before (r / d); null leaves one out.
+const SR = V ? 112 : 92, SD = V ? 208 : 228, SY = 118, SROOT = 133, FLOOR = 180.5, SH = 25;
+const STAND = FLOOR - 3.55 * SH;
+function sideChair(x, dir) { return `<g transform="translate(${x} 0) scale(${dir} 1)">` + rect(-19, 92, 4, 50, '#1d2732', 'rx="1.6"') + rect(-18, 140.5, 33, 4, '#2b3846', 'rx="1.4"') + rect(-17, 144, 2.6, 37, '#1d2732') + rect(10, 144, 2.6, 37, '#1d2732') + '</g>'; }
+function sideLamp(dir, t, x = 160) { return `<g transform="translate(${x} ${SY + 2}) scale(.8) translate(-160 ${-(TY + 6)})">${lamp(dir, t)}</g>`; }
+function sideShot(t, r, d, o = {}) {
+  const pr = r && profile('RAY', t, { x: SR, root: r.stand ? STAND : SROOT, h: SH, ...r });
+  const pd = d && profile('DENISE', t, { x: SD, root: d.stand ? STAND : SROOT, h: SH * 0.97, dir: -1, ...d });
+  const a = SR + 20, b = SD - 20;
+  let s = far(room(t, o)) + ell(160, 181, 92, 5, '#05070d', 'opacity=".45" filter="url(#soft)"');
+  s += rect(a + 9, SY + 5, 4, 57, '#2a3440') + rect(b - 13, SY + 5, 4, 57, '#2a3440') + path(`M${a + 3} ${SY} H${b - 3} L${b} ${SY + 3.4} H${a}Z`, '#93a3af') + rect(a, SY + 3.4, b - a, 3.4, '#56646f');
+  s += (r ? sideChair(SR, 1) : '') + (o.empty || d ? sideChair(SD, -1) : '');
   const dir = o.lamp ?? 1;
-  s += lamp(dir, t);
-  s += o.light || (dir > 0 ? light(lerp(160, 214, dir), 92, 190, 0.78) : light(lerp(160, 106, -dir), 92, 190, 0.78));
+  s += (o.props || '') + sideLamp(dir, t, o.lampX) + (pr ? pr.all : '') + (pd ? pd.all : '') + (o.top ? o.top(pr, pd) : '');
+  s += o.light || light(160 + dir * 44, 88, 190, 0.74, 0.18);
+  // something close to the camera on each side, far out of focus
+  s += near(path('M-60 142 H22 V260 H-60Z', '#3a4756') + path('M-60 133 H12 L14 142 H-60Z', '#8d7f5f') + path('M-60 127 H7 L8 133 H-60Z', '#a3977a') + path('M306 96 q2 -6 8 -6 h50 v170 h-58z', '#33404f'));
   return { svg: s, pr, pd };
 }
+const sideRest = (x, dir) => ({ to: { R: [x + dir * (V ? 25 : 33), SY - 1], L: [x + dir * (V ? 28 : 36), SY - 2] }, handAbs: { R: -84, L: -80 } });
+const sRay = sideRest(SR, 1), sDen = sideRest(SD, -1);
+const sideCam = [1.22, 160, 92], sideV = [0.74, 160, 96];
+function ots(t, who, me, o = {}) {
+  const isR = who === 'RAY', x = isR ? RX : DX, dir = isR ? 1 : -1;
+  const pm = person(who, t, { x, root: SIT, h: isR ? 26 : 25, turn: 0.85 * dir, ...me });
+  const bg = isR ? `<g transform="translate(-205 0)">${room(t, { mirror: false, clock: false, ...o })}</g>` : `<g transform="translate(-6 20)">${room(t, { mirror: false, ...o })}</g>`;
+  let s = far(bg, true) + (me.stand ? '' : chair(pm.J.pelvis[0])) + pm.body + table(-60, 380) + (o.props || '') + pm.arms + (o.top ? o.top(pm) : '');
+  const ld = o.lamp ?? 1; s += lamp(ld, t);
+  s += o.light || light(x + dir * 8, 84, 170, ld * dir < 0 ? 0.62 : 0.76, ld * dir < 0 ? 0.3 : 0.16);
+  // the listener's back, near the camera
+  const L = o.listener || {}, other = isR ? 'DENISE' : 'RAY', h = 44, lx = x + dir * (V ? 64 : 92) + (L.dx || 0);
+  if (o.shoulder !== false) s += near(person(other, 0, { id: 'bk', x: lx, root: (L.y ?? 88) + 2.39 * h, h, look: { view: 'back' }, rot: { head: L.head || 0 } }).all);
+  return { svg: s, pm };
+}
+const oRay = (u = 0) => ({ cam: [lerp(1.75, 2.7, u), lerp(RX + 28, RX + 8, u), lerp(84, 76, u)], v: [lerp(1.12, 1.6, u), lerp(RX + 16, RX + 4, u), lerp(88, 80, u)] });
+const oDen = (u = 0) => ({ cam: [lerp(1.75, 2.7, u), lerp(DX - 28, DX - 8, u), lerp(84, 76, u)], v: [lerp(1.12, 1.6, u), lerp(DX - 16, DX - 4, u), lerp(88, 80, u)] });
+const flatPhoto = (x, y) => dadPhoto(x, y, 0.42, 0).replace('scale(0.42)', 'scale(0.62 0.24)');
 const onTable = (x, w = 8, y = TY + 4) => ({ L: [x + w, y], R: [x - w, y] });
 const FLAT = { handL: 60, handR: -60 };
 const rayRest = { to: onTable(RX, 9), hands: { L: 'relaxed', R: 'relaxed' } };
 const denRest = { to: onTable(DX, 6), hands: { L: 'relaxed', R: 'relaxed' } };
-const cuRay = [2.5, RX, 74], cuDen = [2.5, DX, 76];
-const vRay = [1.55, RX, 84], vDen = [1.55, DX, 84], vTwo = [0.575, 160, 82];
 
 const PANELS = {
   1: (t) => {
     const a = line("Wallet's").t, close = t >= C.sad1 && t < C.beat, last = t >= C.beat;
     const down = t > C.look - 0.2;
-    const ok = person('OKAFOR', t, { x: 222, foot: 158, h: 16.5, face: last ? 'deadpan' : 'neutral', hands: { L: 'hold', R: 'relaxed' }, to: { L: [231, 104] }, rot: { head: last ? -3 : (t < a + 2 ? 8 : 0) } });
+    const ok = person('OKAFOR', t, { x: 222, foot: 158, h: 16.5, face: last ? 'deadpan' : 'neutral', turn: last ? -0.85 : 0, hands: { L: 'relaxed', R: 'relaxed' }, to: { L: [232, 113] }, handAbs: { L: -190 }, rot: { head: last ? -3 : (t < a + 2 ? 8 : 0) } });
     const ray = person('RAY', t, { x: 100, foot: 160, h: 17, face: 'sad', rot: { head: down ? -8 : 0, upperL: -4, foreL: 8, upperR: 4, foreR: -8 } });
-    const pad = G(231, 108, 0.7, -8, rect(-5, -7, 10, 13, '#e9e2cf', 'rx=".8"') + rect(-5, -7, 10, 2.4, '#2a2f3a'));
-    const svg = alley(t) + tape() + ell(100, 160.5, 17, 3, '#05070d', 'opacity=".5"') + ell(222, 158.5, 17, 3, '#05070d', 'opacity=".5"') + ray.all + ok.all + pad;
+    const pad = G(231, 107, 0.7, -8, rect(-5, -7, 10, 13, '#e9e2cf', 'rx=".8"') + rect(-5, -7, 10, 2.4, '#2a2f3a'));
+    const svg = (close || last ? far(alley(t) + tape(), true) : alley(t) + tape()) + ell(100, 160.5, 17, 3, '#05070d', 'opacity=".5"') + ell(222, 158.5, 17, 3, '#05070d', 'opacity=".5"') + ray.all + ok.all + pad + thumb('OKAFOR', 228, 109, 2.4, -2.2, 16.5);
     const push = ease((t - C.sad1) / 3);
     if (close) return { cam: [lerp(2.7, 3.1, push), 100, 68], v: [lerp(1.7, 1.9, push), 100, 76], svg: svg + light(92, 64, 150, 0.7, 0.16), fx: rain(t, 90, 0.35) };
     if (last) return { cam: [2.7, 222, 68], v: [1.7, 222, 76], svg: svg + light(222, 70, 150, 0.6, 0.06), fx: rain(t, 90, 0.35) };
@@ -206,60 +254,68 @@ const PANELS = {
   },
   2: (t) => title(t),
   3: (t) => {
-    const slap = t >= C.slap, q = line('You recognize'), dad = line("That's my dad"), cu = t >= dad.t - 0.35, ins = t >= C.slap + 0.1 && t < q.t + 0.65;
-    if (ins) return { cam: [1.1, 160, 90], v: [0.62, 160, 90], svg: insertPhoto(t), hudKeep: true };
-    const k = ease((t - C.slap + 0.22) / 0.2);
-    const lean = slap || k > 0;
-    const r = { stand: true, root: 118, x: RX + 6 * k, face: cu ? 'sad' : 'frown', rot: { root: 5 * k, head: cu ? 6 : 0 }, bend: { L: k < 0.5 ? 1 : -1, R: 1 }, to: { L: [lerp(RX + 33, 176, k), lerp(66, TY + 3, k)], R: [RX - 12, TY + 3] }, hands: { L: slap ? 'flat' : 'pinch', R: 'relaxed' }, handRot: slap ? {} : { handL: 0 } };
-    const d = { ...denRest, face: t > C.beat3 ? 'neutral' : 'deadpan', rot: { head: t > q.t && t < dad.t ? 6 : 0 } };
-    const s = duo(t, r, d, { props: slap ? dadPhoto(193, TY + 5.5, 0.42, 0).replace('scale(0.42)', 'scale(0.62 0.24)') : '', top: slap ? null : (pr) => dadPhoto(pr.J.wrL[0] + 3, pr.J.wrL[1] - 9, 0.5, 12) });
-    if (cu) return { cam: [lerp(2.5, 2.9, clamp((t - dad.t) / 4)), RX + 8, 54], v: [1.6, RX + 8, 66], svg: s.svg };
-    if (t > C.beat3 - 0.05) return { cam: cuDen, v: vDen, svg: s.svg };
-    return { cam: [1.12, 160, 84], v: vTwo, svg: s.svg };
+    const q = line('You recognize'), dad = line("That's my dad"), ins = t >= C.slap + 0.1 && t < q.t + 0.65;
+    if (ins) return { cam: [1.1, 160, 90], v: [0.62, 160, 90], svg: insertPhoto(t) };
+    if (t < C.slap + 0.1) {   // side on: he winds up over her and slaps it down
+      const k = ease((t - C.slap + 0.22) / 0.2), lean = lerp(6, 36, k), px = SR + 58;
+      const r = { stand: true, x: SR + 6, face: 'frown', rot: { root: lean, thighR: -lean - 4, thighL: -lean + 16, shinR: 4, shinL: 4, head: -lean * 0.5 }, bend: { R: 1, L: 1 },
+        to: { R: [lerp(SR + 42, px, k), lerp(28, SY - 11, k)], L: [SR + 30, SY - 11] }, handAbs: { R: lerp(-150, -20, k), L: -10 }, hands: { R: k > 0.5 ? 'flat' : 'relaxed', L: 'relaxed' } };
+      const ph = (pr) => (k > 0.9 ? '' : dadPhoto(pr.J.wrR[0] + 5, pr.J.wrR[1] - 13, 0.55, 14) + thumb('RAY', pr.J.wrR[0] + 1, pr.J.wrR[1] - 4, 3.4, -4, SH));
+      const s = sideShot(t, r, { ...sDen, face: k > 0.5 ? 'surprised' : 'deadpan', rot: { head: -8 } }, { props: k > 0.9 ? flatPhoto(px, SY + 1.6) : '', top: ph });
+      return { cam: [1.12, 160, 84], v: [0.7, 160, 88], svg: s.svg };
+    }
+    if (t > C.beat3 - 0.05 && t < dad.t - 0.35) return { ...oDen(0.1), svg: ots(t, 'DENISE', { ...denRest, face: 'neutral', rot: { head: 5 } }, { props: flatPhoto(DX - 26, TY + 6), listener: { y: 74 } }).svg };
+    const cu = t >= dad.t - 0.35, u = cu ? clamp((t - dad.t) / 4) : 0;
+    const s = ots(t, 'RAY', { stand: true, root: 126, face: cu ? 'sad' : 'frown', rot: { head: cu ? 5 : 0 }, to: { L: [RX + 17, TY + 3], R: [RX - 17, TY + 3] } }, { props: flatPhoto(RX + 34, TY + 6) });
+    return { cam: [lerp(1.8, 2.5, u), lerp(RX + 28, RX + 10, u), lerp(72, 62, u)], v: [lerp(1.15, 1.5, u), lerp(RX + 16, RX + 5, u), 74], svg: s.svg };
   },
   4: (t) => {
-    const k = ease((t - C.sit) / 0.8), sat = k > 0.02;
-    const dog = t >= C.dog;
-    const r = sat ? { ...rayRest, root: lerp(118, SIT, k), face: 'sad', rot: { head: t > line('Then the dog').t ? 8 : 0 } } : { stand: true, root: 118, face: 'frown', to: { L: [RX + 16, TY + 3], R: [RX - 16, TY + 3] }, hands: { L: 'relaxed', R: 'relaxed' } };
-    const d = { ...denRest, face: dog ? 'surprised' : (t > C.sad3 ? 'deadpan' : 'neutral'), rot: { head: dog ? 5 : 0 } };
-    const s = duo(t, r, d, { props: dadPhoto(193, TY + 5.5, 0.42, 0).replace('scale(0.42)', 'scale(0.62 0.24)') });
-    if (dog) return { cam: [2.6, DX, 74], v: vDen, svg: s.svg };
-    if (t >= line('Alone.', 'RAY').t - 0.1) { const u = clamp((t - C.sad3 + 0.6) / 9); return { cam: [lerp(2.0, 3.0, u), RX, lerp(80, 74, u)], v: [lerp(1.3, 1.8, u), RX, lerp(88, 80, u)], svg: s.svg }; }
-    return { cam: [1.2, 160, 86], v: vTwo, svg: s.svg };
+    const k = ease((t - C.sit) / 0.8), dog = t >= C.dog, al = line('Alone.', 'RAY').t - 0.1;
+    if (dog) return { ...oDen(0.35), svg: ots(t, 'DENISE', { ...denRest, face: 'surprised', rot: { head: 5 } }, { props: flatPhoto(DX - 26, TY + 6), listener: { head: 6 } }).svg };
+    if (t >= al) { const u = clamp((t - C.sad3 + 0.6) / 9); return { ...oRay(u), svg: ots(t, 'RAY', { ...rayRest, face: 'sad', rot: { head: t > line('Then the dog').t ? 8 : 0 } }, { props: flatPhoto(RX + 34, TY + 6) }).svg }; }
+    const lean = lerp(24, 0, k);
+    const r = { stand: k < 0.5, x: lerp(SR + 4, SR, k), root: lerp(STAND, SROOT, k), face: k > 0.3 ? 'sad' : 'frown', rot: { root: lean, thighR: lerp(-28, -88, k), thighL: lerp(-10, -85, k), shinR: lerp(4, 90, k), shinL: lerp(4, 80, k), head: -lean * 0.4 },
+      to: { R: [SR + 33, lerp(SY - 11, SY - 1, k)], L: [SR + 38, lerp(SY - 11, SY - 2, k)] }, handAbs: { R: lerp(-20, -84, k), L: lerp(-20, -80, k) } };
+    const s = sideShot(t, r, { ...sDen, face: 'neutral', rot: { head: lerp(-9, 0, k) } }, { props: flatPhoto(184, SY + 1.6) });
+    return { cam: [1.14, 160, 88], v: [0.72, 160, 90], svg: s.svg };
   },
   5: (t) => {
     const sip = clamp((t - C.sip + 0.15) / 0.3) * (1 - ease((t - C.sip - 0.45) / 0.3)), h = 27;
-    const rk = person('ROOKIE', t, { x: 112, root: 150, h, face: talking('ROOKIE', t) || t < C.sip ? 'surprised' : 'neutral', rot: { head: 7, upperL: -4, foreL: 8 } });
+    const rk = person('ROOKIE', t, { x: 112, root: 150, h, face: talking('ROOKIE', t) || t < C.sip ? 'surprised' : 'neutral', rot: { head: 5, upperL: -4, foreL: 8 }, turn: talking('ROOKIE', t) || t > C.sip ? 0.85 : 0 });
     const ok = person('OKAFOR', t, { x: 200, root: 148, h, face: 'deadpan', hands: { R: 'relaxed', L: 'hold' }, rot: { upperL: -16, foreL: lerp(118, 170, sip), handL: lerp(20, -24, sip) }, len: { upperL: 0.8, foreL: 0.85 } });
     // the mug rides the hand: a hand's length on from the wrist, along the forearm
     const w = ok.J.wrL, e = ok.J.elL, L = Math.hypot(w[0] - e[0], w[1] - e[1]), mx = w[0] + (w[0] - e[0]) / L * 7 - 4, my = w[1] + (w[1] - e[1]) / L * 7 + 2;
-    let s = obsRoom() + rk.all + ok.all + mug(mx, my, 1.15) + (sip < 0.1 ? steam(mx, my - 9, t) : '');
+    let s = far(obsRoom()) + rk.all + ok.all + mug(mx, my, 1.15) + (sip < 0.1 ? steam(mx, my - 9, t) : '');
     // the glass between us and them: the room they watch, faint and reversed
-    const g = duo(t, { ...rayRest, face: 'sad' }, denRest);
+    const g = sideShot(t, { ...sRay, id: 'g', face: 'sad' }, { ...sDen, id: 'g' });
     s += light(160, 60, 190, 0.7, 0.05);
     s += `<g opacity=".13" transform="translate(236 26) scale(-.8 .8)">${g.svg}</g>` + path('M40 260 L130 -60 H156 L66 260Z M230 260 L300 -20 H308 L238 260Z', '#cfe3f5', 'opacity=".07"');
     return { cam: [1.18, 158, 84], v: [0.86, 158, 84], svg: s };
   },
   6: (t) => {
     const c1 = line('Okay. I did it'), up = ease((t - c1.t - 1.9) / 0.35), w = line('With a wrench'), m = line('I killed a marriage'), si = line('With silence');
-    const heat = t < C.sting + 0.7 || (t >= w.t - 0.1 && t < C.beat6b);
-    const d = { stand: up > 0.5, root: lerp(SIT, 122, up), face: up > 0.4 ? (t >= si.t ? 'surprised' : 'shout') : 'frown', rot: { head: 0 }, hands: up > 0.4 ? (t >= w.t - 0.1 && t < C.beat6b ? { L: 'fist', R: 'fist' } : { L: 'open', R: 'open' }) : {},
-      to: up > 0.4 ? (t >= w.t - 0.1 ? { L: [DX + 25, 40 + (t < w.t + 0.35 ? 0 : 16)], R: [DX - 22, 88] } : { L: [DX + 24, 84], R: [DX - 24, 84] }) : onTable(DX, 6), bend: up > 0.4 ? { L: 1, R: -1 } : {}, handRot: up > 0.4 ? { handL: -20, handR: 20 } : {} };
+    const swing = t >= w.t - 0.1 && t < C.beat6b;
     const r = { ...rayRest, face: 'sad', rot: { head: t > si.t ? 8 : 3 } };
-    const s = duo(t, r, d);
-    if (t < C.sting) return { cam: [lerp(1.5, 2.1, up), DX - 6, lerp(80, 68, up)], v: [1.3, DX, 76], svg: s.svg };
-    if (t < m.t - 0.15) return { cam: [2.3, DX, 62], v: [1.35, DX, 70], svg: s.svg };
-    if (t < w.t - 0.1) return { cam: cuRay, v: vRay, svg: s.svg };
-    if (t < C.beat6b + 0.1) return { cam: [1.3, 166, 76], v: vTwo, svg: s.svg };
-    const u = clamp((t - si.t) / 3); return { cam: [lerp(2.6, 3.2, u), RX, 73], v: [lerp(1.6, 1.9, u), RX, 80], svg: s.svg };
+    if (t < m.t - 0.15) {   // over Ray's shoulder: she rises into frame, hands up
+      const d = { stand: up > 0.5, root: lerp(SIT, 124, up), face: up > 0.4 ? 'shout' : 'frown', hands: up > 0.4 ? { L: 'open', R: 'open' } : {}, to: up > 0.4 ? { L: [DX + 23, 78], R: [DX - 23, 78] } : onTable(DX, 6), bend: up > 0.4 ? { L: 1, R: -1 } : {}, handAbs: up > 0.4 ? { L: -170, R: 170 } : {} };
+      const s = ots(t, 'DENISE', d);
+      return { cam: [lerp(1.75, 2.05, up), DX - 22, lerp(84, 70, up)], v: [lerp(1.12, 1.25, up), DX - 10, lerp(88, 74, up)], svg: s.svg };
+    }
+    if (t < w.t - 0.1) return { ...oRay(0.35), svg: ots(t, 'RAY', r, { listener: { y: 78 } }).svg };
+    if (t < C.beat6b + 0.1) {
+      const hit = ease((t - w.t - 0.2) / 0.14);
+      const s = sideShot(t, { ...sRay, face: 'sad', rot: { head: -6 } }, { stand: true, x: SD - 2, face: 'shout', rot: { root: lerp(-4, 8, hit), thighR: -8, thighL: 10 }, hands: { R: 'fist', L: 'fist' }, bend: { R: 1, L: 1 }, to: { R: [SD - lerp(8, 44, hit), lerp(12, 66, hit)], L: [SD - lerp(14, 46, hit), lerp(16, 62, hit)] } });
+      return { cam: [1.14, 160, 86], v: [0.72, 160, 88], svg: s.svg };
+    }
+    const u = clamp((t - si.t) / 3); return { ...oRay(lerp(0.5, 1.15, u)), svg: ots(t, 'RAY', r).svg };
   },
   7: (t) => {
-    const c = line("That's what Carol");
-    const s = duo(t, { ...rayRest, face: t >= c.t - 0.3 ? 'hopeful' : 'sad', rot: { head: t > c.t ? 6 : 0 } }, { ...denRest, face: t > c.t + 0.8 ? 'deadpan' : 'frown' });
-    return { cam: [1.24, 160, 84], v: t < C.beat7 + 0.2 ? vDen : vRay, svg: s.svg };
+    const c = line("That's what Carol"), rf = { face: t >= c.t - 0.3 ? 'hopeful' : 'sad', rot: { head: t > c.t ? 6 : 0 } }, df = { face: t > c.t + 0.8 ? 'deadpan' : 'frown' };
+    if (V) return t < C.beat7 + 0.2 ? { ...oDen(0), svg: ots(t, 'DENISE', { ...denRest, ...df }).svg } : { ...oRay(0), svg: ots(t, 'RAY', { ...rayRest, ...rf }).svg };
+    return { cam: sideCam, v: sideV, svg: sideShot(t, { ...sRay, ...rf }, { ...sDen, ...df }).svg };
   },
   8: (t) => {
-    const p3 = line('Three pages'), ask = line('And you never');
+    const ask = line('And you never');
     if (t < C.slide) {   // insert: the confession being written
       const n = clamp((t - C.write) / 2.5) * 9, y = -9 + Math.floor(n) * 2.7, x = -9 + (n % 1) * 17;
       let s = rect(-300, -260, 1000, 800, '#6b7b87') + rect(-300, 40, 1000, 1, '#7d8d99') + page(166, 96, 4.2, 4, 0) + page(160, 92, 4.2, -3, n, 'STATEMENT');
@@ -267,46 +323,59 @@ const PANELS = {
       s += pen(wx, wy, 3, 28) + denHand(wx, wy);
       return { cam: [1, 160, 90], v: [0.75, 160, 92], svg: s + light(150, 70, 230, 0.75, 0.22) };
     }
-    const k = ease((t - C.slide) / 0.6), rd = t > C.read;
-    const hold = { ...rayRest, face: t > C.beat8 ? 'cry' : 'sad', to: { L: [RX + 12, 104], R: [RX - 12, 104] }, hands: { L: 'hold', R: 'hold' }, rot: { head: t > C.beat8 ? 0 : 5 } };
-    const flatPage = (x) => page(x, TY + 9, 1, 0, 9).replace('scale(1)', 'scale(.95 .3)');
-    const s = duo(t, rd ? hold : { ...rayRest, face: 'sad' }, { ...denRest, face: t > ask.t + 1.4 ? 'surprised' : 'neutral', to: rd ? onTable(DX, 6) : { L: [DX + 6, TY + 4], R: [lerp(DX - 6, 186, k), TY + 5] }, bend: { R: 1 } },
-      { props: rd ? '' : flatPage(lerp(206, 140, k)) + flatPage(lerp(208, 143, k)), top: rd ? () => G(RX, 112, 0.82, 2, rect(-12, -16, 24, 32, '#d9d2be', 'transform="rotate(4)"') + rect(-12, -16, 24, 32, '#f4efdf') + rect(-12, -16, 24, 4, '#e4dcc4')) : null });
-    if (!rd) return { cam: [1.3, 160, 90], v: vTwo, svg: s.svg };
-    if (t > ask.t + 2.45) return { cam: cuDen, v: vDen, svg: s.svg };
-    const u = clamp((t - C.read) / 5); return { cam: [lerp(1.9, 2.5, u), RX, lerp(86, 80, u)], v: [1.45, RX, 88], svg: s.svg };
+    if (t < C.read) {
+      const k = ease((t - C.slide) / 0.6), px = lerp(188, 142, k);
+      const s = sideShot(t, { ...sRay, face: 'sad', rot: { head: 6 } }, { ...sDen, face: 'neutral', to: { R: [px + 12, SY - 1], L: sDen.to.L } }, { props: page(px, SY + 1.4, 1, 0, 9).replace('scale(1)', 'scale(.8 .1)') + page(px + 2, SY + 0.6, 1, 0, 9).replace('scale(1)', 'scale(.8 .1)') });
+      return { cam: sideCam, v: sideV, svg: s.svg };
+    }
+    if (t > ask.t + 2.45) return { ...oDen(0.3), svg: ots(t, 'DENISE', { ...denRest, face: 'surprised' }).svg };
+    // he reads it: a hand down each side, fingers behind the pages, thumbs over the front
+    const u = clamp((t - C.read) / 5), h = 26, py = 107, hw = 11.4;
+    const me = { face: t > C.beat8 ? 'cry' : 'sad', rot: { head: t > C.beat8 ? 0 : 6 }, to: { L: [RX + hw + 3, py + 9], R: [RX - hw - 3, py + 9] }, handAbs: { L: -200, R: 200 }, len: { upperL: 0.72, upperR: 0.72, foreL: 0.72, foreR: 0.72 } };
+    const pages = G(RX, py, 0.86, 1, rect(-12.6, -16, 25, 32, '#cfc7b0', 'transform="rotate(3)"') + rect(-12.5, -16, 25, 32, '#e2dac4', 'transform="rotate(-1.5)"') + rect(-12.5, -16, 25, 32, '#f4efdf') + rect(-12.5, -16, 25, 4, '#e4dcc4'));
+    const s = ots(t, 'RAY', me, { top: () => pages + thumb('RAY', RX + hw + 1.6, py + 4.4, -4.6, -3, h) + thumb('RAY', RX - hw - 1.6, py + 4.4, 4.6, -3, h) });
+    return { cam: [lerp(1.75, 2.4, u), lerp(RX + 26, RX + 8, u), lerp(92, 90, u)], v: [lerp(1.12, 1.45, u), RX + 10, 92], svg: s.svg };
   },
   9: (t) => {
     const turn = ease((t - C.lamp - 0.35) / 0.6), dir = lerp(1, -1, turn), how = line('How are you doing'), end = line("And that's our time");
     const sob = t >= C.sob && t < end.t + 0.6, sh = sob ? Math.sin(t * 13) * 0.6 : 0;
     const reachL = clamp((t - C.lamp) / 0.3) * (1 - ease((t - C.lamp - 1.05) / 0.35));
     const look = t > C.clock - 0.1;
-    const r = { ...rayRest, face: sob ? 'cry' : (t > how.t + 1 ? 'cry' : 'sad'), root: SIT + (sob ? 2 + sh : 0), rot: sob ? { head: 5 + sh * 2, upperL: -20, foreL: 176, upperR: 20, foreR: -176, handL: 10, handR: -10 } : { head: 0 }, len: sob ? { upperL: 0.62, upperR: 0.62, foreL: 0.92, foreR: 0.92 } : undefined, to: sob ? {} : onTable(RX, 9), hands: sob ? { L: 'relaxed', R: 'relaxed' } : {},  };
-    const d = { ...denRest, face: look ? 'neutral' : (t > how.t ? 'smile' : 'deadpan'), rot: { head: look && t < end.t ? 12 : 0 }, to: reachL > 0.05 ? { R: [lerp(DX - 6, 172, reachL), lerp(TY + 4, 95, reachL)], L: [DX + 8, TY + 4] } : onTable(DX, 6) };
-    const s = duo(t, r, d, { lamp: dir, light: look && t < end.t - 0.05 ? light(240, 50, 170, 0.62, 0.06) : null, props: turn > 0.5 ? page(DX - 4, TY + 6, 1, 0, 6).replace('scale(1)', 'scale(.8 .26)') + pen(DX + 12, TY + 9, 0.7, 70) : '' });
-    if (t >= C.sob && t < C.clock - 0.1) return { cam: [lerp(2.3, 2.7, clamp((t - C.sob) / 4)), RX, 80], v: [1.5, RX, 86], svg: s.svg };
-    if (t >= C.clock - 0.1 && t < end.t - 0.05) return { cam: [2.1, 244, 56], v: [1.35, 246, 62], svg: s.svg };
-    if (t >= end.t - 0.05) return { cam: [1.26, 160, 84], v: vDen, svg: s.svg };
-    return { cam: [lerp(1.3, 1.26, turn), 160, 84], v: vTwo, svg: s.svg };
+    if (t >= C.sob && t < C.clock - 0.1) {
+      const r = { face: 'cry', turn: 0.4, root: SIT + 2 + sh, rot: { head: 5 + sh * 2, upperL: -20, foreL: 176, upperR: 20, foreR: -176, handL: 10, handR: -10 }, len: { upperL: 0.62, upperR: 0.62, foreL: 0.92, foreR: 0.92 } };
+      return { ...oRay(lerp(0.35, 0.8, clamp((t - C.sob) / 4))), svg: ots(t, 'RAY', r, { lamp: -1 }).svg };
+    }
+    const pad = page(DX - 4, TY + 6, 1, 0, 6).replace('scale(1)', 'scale(.8 .26)') + pen(DX + 12, TY + 9, 0.7, 70);
+    if (look && t < end.t - 0.05) return { cam: [1.9, 218, 66], v: [1.2, 226, 74], svg: ots(t, 'DENISE', { ...denRest, turn: 0.5, face: 'neutral', rot: { head: 10 } }, { lamp: -1, props: pad, light: light(236, 56, 170, 0.62, 0.08), listener: { head: 8, y: 98, dx: -8 } }).svg };
+    const r = { ...sRay, face: t > how.t + 1 ? 'cry' : 'sad', rot: { head: look ? 10 : 0 } };
+    const d = { ...sDen, face: t > how.t ? 'smile' : 'deadpan', ...(reachL > 0.05 ? { to: { ...sDen.to, R: [lerp(SD - 33, V ? 170 : 176, reachL), lerp(SY - 1, 92, reachL)] }, handAbs: { L: -80, R: lerp(-84, -100, reachL) } } : {}) };
+    const s = sideShot(t, r, d, { lamp: dir, props: turn > 0.5 ? page(SD - 40, SY + 1.6, 1, 0, 6).replace('scale(1)', 'scale(.7 .1)') : '' });
+    if (V && t >= end.t - 0.05) return { ...oDen(0), svg: ots(t, 'DENISE', { ...denRest, face: 'smile' }, { lamp: -1, props: pad }).svg };
+    return { cam: sideCam, v: sideV, svg: s.svg };
   },
   10: (t) => {
     const life = line("She's getting life"), hope = t >= C.hope, l2 = line("Someone who'll stay");
     const rx = 236;
-    const de = person('DENISE', t, { x: 326, foot: 179, h: 20.8, face: t > life.t ? 'deadpan' : 'smile', behind: ['L', 'R'], rot: { upperL: -16, foreL: 58, upperR: 16, foreR: -58, head: -4 } });
-    const ok = person('OKAFOR', t, { x: 375, foot: 178, h: 21.6, face: 'deadpan', to: { R: [de.J.elL[0] + 3, de.J.elL[1] - 4] }, len: { upperR: 0.8, foreR: 0.8 }, hands: { R: 'relaxed' } });
-    const ra = person('RAY', t, { x: rx, foot: 180, h: 21.6, face: hope || t < life.t ? 'hopeful' : 'sad', hands: { L: 'hold', R: 'hold' }, to: { L: [rx + 8, 127], R: [rx - 8, 127] }, rot: { head: 4 } });
-    const svg = room(t, { door: 1 }) + [ra, de, ok].map((q) => ell(q.J.pelvis[0], 180, 22, 3, '#05070d', 'opacity=".45"')).join('') + de.all + ok.all + ra.all + tissueBox(rx, 131, 1) + light(300, 86, 230, 0.72, 0.14);
+    const de = person('DENISE', t, { turn: -0.85, x: 326, foot: 179, h: 20.8, face: t > life.t ? 'deadpan' : 'smile', behind: ['L', 'R'], rot: { upperL: -16, foreL: 58, upperR: 16, foreR: -58, head: -4 } });
+    const ok = person('OKAFOR', t, { turn: t >= life.t - 0.1 && !hope ? -0.85 : 0, x: 375, foot: 178, h: 21.6, face: 'deadpan', to: { R: [de.J.elL[0] + 3, de.J.elL[1] - 4] }, bend: { R: -1 }, len: { upperR: 0.7, foreR: 0.72 }, hands: { R: 'relaxed' }, handAbs: { R: 70 } });
+    const face = hope || t < life.t ? 'hopeful' : 'sad', by = 109;
+    const box = (x) => tissueBox(x, by, 1);
+    const ra = hope ? person('RAY', t, { x: rx, foot: 180, h: 21.6, turn: 0.85, face, to: { L: [rx + 11, by + 5], R: [rx - 11, by + 5] }, handAbs: { L: -235, R: 235 }, rot: { head: 4 } })
+      : profile('RAY', t, { x: rx, root: 180 - 3.55 * 21.6, h: 21.6, stand: true, face, rot: { thighR: -3, thighL: 5 }, to: { R: [rx + 15, by + 3.6], L: [rx + 17, by + 3.4] }, handAbs: { R: -94, L: -94 } });
+    const held = hope ? box(rx) + thumb('RAY', rx + 10, by - 0.5, -3.4, -1.6, 21.6) + thumb('RAY', rx - 10, by - 0.5, 3.4, -1.6, 21.6) : '';
+    const svg = far(room(t, { door: 1 }), hope) + [ra, de, ok].map((q) => ell(q.J.pelvis[0], 180, 22, 3, '#05070d', 'opacity=".45"')).join('') + de.all + ok.all + (hope ? '' : box(rx + 24)) + ra.all + (hope ? '' : thumb('RAY', rx + 18, by + 2.6, 2.6, -3.6, 21.6)) + held + light(300, 86, 230, 0.72, 0.14);
     if (hope) { const u = clamp((t - C.hope) / 5); return { cam: [lerp(2.5, 3.3, u), rx, lerp(68, 62, u)], v: [lerp(1.5, 1.9, u), rx, lerp(84, 78, u)], svg }; }
     if (t >= life.t - 0.1) return { cam: [2.0, 344, 80], v: [1.15, 342, 92], svg };
     return { cam: [1.25, 300, 100], v: [0.66, 296, 96], svg };
   },
   11: (t) => {
     const inn = ease((t - C.door) / 0.9), tis = t > C.tissues, say = line('I did it.', 'SUSPECT');
-    const s = duo(t, { ...rayRest, face: tis ? 'hopeful' : 'sad', to: tis ? { L: [RX + 34, TY + 2], R: [RX - 9, TY + 4] } : onTable(RX, 9), hands: { L: tis ? 'hold' : 'relaxed' } }, null, { door: clamp((t - C.door + 0.1) / 0.3), lamp: -1, light: light(t > say.t - 0.3 ? 330 : lerp(150, 215, inn * (tis ? 0 : 1)), 88, 235, 0.72, 0.15), props: tissueBox(tis ? RX + 42 : RX + 24, TY + 6, 0.9) });
-    const su = person('SUSPECT', t, { x: lerp(372, 338, inn), foot: 184, h: 22.5, face: t > C.tissues + 0.4 ? 'surprised' : 'frown', hands: { L: 'open', R: 'open' }, to: t > say.t - 0.1 ? { L: [364, 66], R: [312, 66] } : {}, bend: { L: 1, R: -1 } });
+    const bx = tis ? SR + 56 : SR + 40;
+    const s = sideShot(t, { ...sRay, face: tis ? 'hopeful' : 'sad', to: { ...sRay.to, R: [tis ? SR + 41 : SR + 25, SY - 3] }, handAbs: { R: -95, L: -80 } }, null, { empty: true, door: clamp((t - C.door + 0.1) / 0.3), lamp: -1, lampX: 188, light: light(t > say.t - 0.3 ? 330 : lerp(150, 215, inn * (tis ? 0 : 1)), 88, 235, 0.72, 0.15), props: tissueBox(bx, SY + 1, 0.8) });
+    const su = person('SUSPECT', t, { turn: -0.8, x: lerp(372, 338, inn), foot: 184, h: 22.5, face: t > C.tissues + 0.4 ? 'surprised' : 'frown', hands: { L: 'open', R: 'open' }, to: t > say.t - 0.1 ? { L: [364, 66], R: [312, 66] } : {}, bend: { L: 1, R: -1 } });
     const svg = s.svg + su.all + (t > say.t - 0.3 ? '' : '');
     if (t > say.t - 0.3) return { cam: [2.0, 338, 66], v: [1.2, 338, 76], svg };
-    if (tis) return { cam: [1.7, RX + 14, 86], v: [1.35, RX + 12, 88], svg };
+    if (tis) return { cam: [1.7, SR + 26, 92], v: [1.1, SR + 26, 94], svg };
     return { cam: [0.96, 206, 90], v: [0.95, 318, 92], svg };
   },
 };
@@ -353,7 +422,7 @@ function titleHudV(k) {
 // ---- overlays: location cards (typed on), subtitles, credits ----
 const CARDS = [
   { t: 0.5, d: 2.0, a: 'ALLEY BEHIND 5TH AND MAIN', b: 'TUESDAY, 11:58 P.M.' },
-  { t: P[3].start + 0.1, d: 1.35, a: 'INTERROGATION ROOM 2', b: 'WEDNESDAY, 2:10 A.M.' },
+  { t: P[3].start + 0.1, d: 1.35, low: true, a: 'INTERROGATION ROOM 2', b: 'WEDNESDAY, 2:10 A.M.' },
   { t: P[5].start + 0.05, d: 1.0, a: 'BEHIND THE GLASS', b: '2:32 A.M.' },
 ];
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -362,7 +431,8 @@ function card(t) {
   const n = Math.floor((t - c.t) * 48), a = c.a.slice(0, n), b = c.b.slice(0, Math.max(0, n - c.a.length));
   const st = 'font-family="Special Elite, monospace" fill="#f3ead2" stroke="#060b1c" paint-order="stroke"';
   if (V) return `<text x="80" y="300" ${st} font-size="58" stroke-width="12">${a}</text><text x="80" y="372" ${st} font-size="48" stroke-width="12">${b}</text>`;
-  return `<text x="16" y="24" ${st} font-size="9" stroke-width="2">${a}</text><text x="16" y="35" ${st} font-size="7.4" stroke-width="2">${b}</text>`;
+  const y = c.low ? 157 : 24;
+  return `<text x="16" y="${y}" ${st} font-size="9" stroke-width="2">${a}</text><text x="16" y="${y + 11}" ${st} font-size="7.4" stroke-width="2">${b}</text>`;
 }
 const curLine = (t) => S.lines.find((x) => t >= von(x) - 0.04 && t <= voff(x) + 0.3);
 function subs(t) {

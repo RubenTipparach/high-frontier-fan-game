@@ -45,20 +45,20 @@ walk(P[7]['start'], C['beat7']); sax(line("That's what Carol")['t'] + 1.2, 10, 1
 walk(C['write'], C['read']); sax(C['beat8'] - 0.3, 11, 1.2, until=C['lamp'])
 sax(C['sob'], 13, 1.4, 0.8, until=C['clock'])                 # the sax does the sobbing
 walk(P[10]['start'], C['hope'] - 0.25); sax(C['hope'], 15, 2.2, until=C['door'] + 0.2)
-walk(C['door'], line('I did it.')['t'] - 0.15)
+walk(C['door'], S['lines'][-1]['t'] - 0.15)     # the last line: Denise says "I did it" too
 cue('sting', C['credits'], 3.0, 0.95, 0, 0, 1.2); cue('theme', C['credits'] + 2.4, 5.6, 0.8, 7 * BAR, 0.3, 1.2)
 for l in S['lines']:
     with wave.open(os.path.join(HERE, l['wav'])) as w:
         x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float) / 32768; sr = w.getframerate()
     x = np.interp(np.arange(0, len(x), sr / SR), np.arange(len(x)), x)
-    body = x[np.abs(x) > 0.02]; x *= 0.13 / (np.sqrt((body ** 2).mean()) + 1e-9)     # every voice at one level
+    body = x[np.abs(x) > 0.02]; x *= 0.15 / (np.sqrt((body ** 2).mean()) + 1e-9)     # every voice at one level
     i = int(l['t'] * SR); j = min(N, i + len(x)); voice[i:j] += x[:j - i, None]
-# the music ducks 7 dB under a line, 120 ms in and 350 ms out
+# the music ducks 11 dB under a line, 120 ms in and 350 ms out
 e = np.abs(voice[:, 0]) > 0.01; duck = np.zeros(N // 441 + 1)
 for k in range(len(duck)): duck[k] = e[k * 441:(k + 1) * 441].any()
 g, cur = np.zeros(len(duck)), 0.0
 for k, v in enumerate(duck): cur += (v - cur) * (0.12 if v > cur else 0.03); g[k] = cur
-gain = 10 ** (-7 * np.interp(np.arange(N) / 441, np.arange(len(g)), g) / 20)
+gain = 10 ** (-11 * np.interp(np.arange(N) / 441, np.arange(len(g)), g) / 20)
 mix = music * gain[:, None] + (0 if '--music-only' in sys.argv else voice)
 mix = np.tanh(mix * 1.15) ; mix /= max(1.0, np.abs(mix).max() / 0.92)
 with wave.open(os.path.join(HERE, 'track.wav'), 'w') as w:

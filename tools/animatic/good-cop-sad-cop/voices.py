@@ -12,7 +12,9 @@ VO = os.path.join(HERE, 'vo'); os.makedirs(VO, exist_ok=True)
 v = lambda n: os.path.join(V, f'en_US-{n}-medium.onnx')
 # model, length scale (bigger = slower), pitch (below 1 = deeper, same length)
 VOICE = {
-    'RAY': (v('norman'), 1.04, 0.90),        # gravel, tired, sincere
+    # Ray was norman pitched down to 0.90: atmospheric, and nobody could make out a word
+    # (owner: "hard to hear"). Clearest of eight in an audition over the score.
+    'RAY': (v('hfc_male'), 1.1, 0.94),       # tired, sincere
     'OKAFOR': (v('ryan'), 0.98, 0.95),       # flat, has seen this before
     'DENISE': (v('hfc_female'), 1.0, 1.0),   # an accountant, calm
     'ROOKIE': (v('bryce'), 0.95, 1.06),      # first week
@@ -95,6 +97,10 @@ PANELS = [
                      ('CUE', 'credits', 0.3)]),
 ]
 GAP = 0.2
+# Clarity: cut the rumble and the boxy 280 Hz, lift the consonants, even out the level.
+# A low voice under a sax and a bass is lost without it.
+CLEAR = {'RAY': 'highpass=f=90,equalizer=f=280:t=q:w=1:g=-3,equalizer=f=3000:t=q:w=0.9:g=5,acompressor=threshold=-24dB:ratio=3:attack=8:release=120:makeup=2',
+         'OKAFOR': 'highpass=f=80,equalizer=f=3000:t=q:w=0.9:g=3'}
 
 def say(i, who, text):
     model, scale, pitch = VOICE[who]
@@ -102,7 +108,7 @@ def say(i, who, text):
     subprocess.run([PIPER, '-m', model, '--length-scale', f'{scale * pitch:.3f}', '-f', raw], input=text.encode(), check=True, capture_output=True)
     with wave.open(raw) as w: sr = w.getframerate()
     # deeper or higher by playing slower or faster; the length scale above cancels the change in speed
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-af', f'asetrate={int(sr * pitch)},aresample={sr}', out], check=True)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-af', f'asetrate={int(sr * pitch)},aresample={sr}' + (',' + CLEAR[who] if who in CLEAR else ''), '-ar', str(sr), out], check=True)
     os.remove(raw)
     with wave.open(out) as w: return out, w.getnframes() / w.getframerate()
 

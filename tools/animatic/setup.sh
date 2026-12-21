@@ -16,7 +16,7 @@ for v in en/en_GB/northern_english_male/medium/en_GB-northern_english_male-mediu
          en/en_US/amy/medium/en_US-amy-medium \
          en/en_US/joe/medium/en_US-joe-medium \
          en/en_US/bryce/medium/en_US-bryce-medium \
-         en/en_US/norman/medium/en_US-norman-medium \
+         en/en_US/hfc_male/medium/en_US-hfc_male-medium \
          en/en_US/ryan/medium/en_US-ryan-medium \
          en/en_US/john/medium/en_US-john-medium \
          en/en_US/hfc_female/medium/en_US-hfc_female-medium \

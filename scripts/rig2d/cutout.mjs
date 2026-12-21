@@ -155,6 +155,7 @@ export const OPTIONS = {
   body: ['female', 'male', 'robot'],
   style: ['slim', 'classic', 'chunky'],
   hairStyle: ['tuft', 'bob', 'long', 'bun', 'ponytail', 'buzz', 'curly', 'bald', 'receding', 'sidepart', 'topbun'],
+  view: ['', 'side', 'back'],            // side: its own skeleton, facing screen right (sideSkeleton); back: for over-the-shoulder foregrounds
   face: ['smile', 'grin', 'neutral', 'wink', 'frown', 'surprised', 'shout', 'smirk', 'sleepy', 'sad', 'cry', 'hopeful', 'deadpan'],
   beard: ['', 'short', 'full'],
   mouth: ['', 'AI', 'E', 'O', 'U', 'MBP', 'FV', 'L', 'etc'],   // lip-sync swaps (eyes / brows untouched)
@@ -178,11 +179,15 @@ function headParts(sk, look) {
   const skin = look.skin, hair = look.hair, J = sk.J;
   const cy = J.headBase[1] - 0.47;           // face centre
   const face = blob([[0, cy - 0.5], [0.3, cy - 0.44], [0.4, cy - 0.12], [0.37, cy + 0.2], [0.24, cy + 0.4], [0, cy + 0.47], [-0.24, cy + 0.4], [-0.37, cy + 0.2], [-0.4, cy - 0.12], [-0.3, cy - 0.44]]);
-  const ears = ell(0.39, cy + 0.02, 0.07, 0.1) + ell(-0.39, cy + 0.02, 0.07, 0.1);
+  // look.turn (-1 to 1): a three-quarter look to one side. The features slide that way
+  // and narrow, the nose leads, the far ear goes behind the head.
+  const T = look.turn || 0, tf = T ? `translate(${f2(0.105 * T)},0) scale(${f2(1 - 0.1 * Math.abs(T))},1)` : '';
+  const slide = (shapes) => (tf ? shapes.map((q) => ({ ...q, tf })) : shapes);
+  const ears = (T > 0.3 ? '' : ell(0.39 - 0.03 * Math.abs(T), cy + 0.02, 0.07, 0.1)) + (T < -0.3 ? '' : ell(-0.39 + 0.03 * Math.abs(T), cy + 0.02, 0.07, 0.1));
   const back = [], front = [];
   const H = hairShapes(look.hairStyle, cy, look.body);
   if (H.back) back.push({ d: H.back, fill: hair, shade: true });
-  const out = [{ d: ears, fill: skin }, { d: ell(0.4, cy + 0.03, 0.03, 0.05) + ell(-0.4, cy + 0.03, 0.03, 0.05), fill: shade(skin, 0.86) }, { d: face, fill: skin, shade: true }];
+  const out = [{ d: ears, fill: skin }, { d: (T > 0.3 ? '' : ell(0.4, cy + 0.03, 0.03, 0.05)) + (T < -0.3 ? '' : ell(-0.4, cy + 0.03, 0.03, 0.05)) || 'M0,0', fill: shade(skin, 0.86) }, { d: face, fill: skin, shade: true }];
   if (look.beard) {
     // a full beard: from the sideburns round the jaw, the mustache over the lip,
     // the mouth left open (drawn on top)
@@ -192,13 +197,13 @@ function headParts(sk, look) {
       ? [[-0.34, Y(-0.1)], [-0.3, Y(0.14)], [-0.16, Y(0.2)], [0, Y(0.18)], [0.16, Y(0.2)], [0.3, Y(0.14)], [0.34, Y(-0.1)]]
       : [[-0.33, Y(-0.1)], [-0.27, Y(0.12)], [-0.14, Y(0.17)], [0, Y(0.15)], [0.14, Y(0.17)], [0.27, Y(0.12)], [0.33, Y(-0.1)]];
     out.push({ d: blob([...outer, ...inner]), fill: hair, shade: true });
-    out.push({ d: ell(0, cy + 0.26, 0.1, 0.05), fill: shade(skin, 0.8) });
+    out.push({ tf, d: ell(0, cy + 0.26, 0.1, 0.05), fill: shade(skin, 0.8) });
   }
   const Yh = (v) => cy + v;
   if (look.stubble) out.push({ d: blob([[-0.375, Yh(0.1)], [-0.2, Yh(0.15)], [0, Yh(0.13)], [0.2, Yh(0.15)], [0.375, Yh(0.1)], [0.35, Yh(0.24)], [0.24, Yh(0.4)], [0, Yh(0.47)], [-0.24, Yh(0.4)], [-0.35, Yh(0.24)]]), fill: '#3a3a44', opacity: 0.13, clip: face });
-  out.push(...faceShapes(look.face, cy, skin, look.blush, look.mouth));
-  if (look.eyebags) out.push(...[-1, 1].map((k) => ({ d: `M${f2(k * 0.21)},${f2(Yh(0.09))}Q${f2(k * 0.15)},${f2(Yh(0.125))} ${f2(k * 0.09)},${f2(Yh(0.09))}`, stroke: shade(skin, 0.76), width: 0.022 })));
-  if (look.moustache) out.push({ d: `M0,${f2(Yh(0.155))}C0.07,${f2(Yh(0.13))} 0.17,${f2(Yh(0.17))} 0.19,${f2(Yh(0.29))}C0.12,${f2(Yh(0.235))} 0.05,${f2(Yh(0.225))} 0,${f2(Yh(0.225))}C-0.05,${f2(Yh(0.225))} -0.12,${f2(Yh(0.235))} -0.19,${f2(Yh(0.29))}C-0.17,${f2(Yh(0.17))} -0.07,${f2(Yh(0.13))} 0,${f2(Yh(0.155))}Z`, fill: look.moustacheColor || hair });
+  out.push(...slide(faceShapes(look.face, cy, skin, look.blush, look.mouth)));
+  if (look.eyebags) out.push(...slide([-1, 1].map((k) => ({ d: `M${f2(k * 0.21)},${f2(Yh(0.09))}Q${f2(k * 0.15)},${f2(Yh(0.125))} ${f2(k * 0.09)},${f2(Yh(0.09))}`, stroke: shade(skin, 0.76), width: 0.022 }))));
+  if (look.moustache) out.push({ tf, d: `M0,${f2(Yh(0.155))}C0.07,${f2(Yh(0.13))} 0.17,${f2(Yh(0.17))} 0.19,${f2(Yh(0.29))}C0.12,${f2(Yh(0.235))} 0.05,${f2(Yh(0.225))} 0,${f2(Yh(0.225))}C-0.05,${f2(Yh(0.225))} -0.12,${f2(Yh(0.235))} -0.19,${f2(Yh(0.29))}C-0.17,${f2(Yh(0.17))} -0.07,${f2(Yh(0.13))} 0,${f2(Yh(0.155))}Z`, fill: look.moustacheColor || hair });
   if (H.front) out.push({ d: H.front, fill: hair, shade: true });
   if (H.extra) out.push(...H.extra.map((d) => ({ d, fill: shade(hair, 0.82) })));
   if (look.hat === 'capBack') {
@@ -213,8 +218,8 @@ function headParts(sk, look) {
   }
   if (look.glasses) {
     const gc = look.glassesColor || '#2a2a30', ring = (x) => ell(x, Yh(0.025), 0.115, 0.105);
-    out.push({ d: ring(-0.155) + ring(0.155), fill: '#dfeefa', opacity: 0.22 });
-    out.push({ d: `${ring(-0.155)}${ring(0.155)}M-0.04,${f2(Yh(0.01))}Q0,${f2(Yh(-0.015))} 0.04,${f2(Yh(0.01))}M-0.27,${f2(Yh(0.0))}L-0.38,${f2(Yh(-0.02))}M0.27,${f2(Yh(0.0))}L0.38,${f2(Yh(-0.02))}`, stroke: gc, width: 0.03 });
+    out.push({ tf, d: ring(-0.155) + ring(0.155), fill: '#dfeefa', opacity: 0.22 });
+    out.push({ tf, d: `${ring(-0.155)}${ring(0.155)}M-0.04,${f2(Yh(0.01))}Q0,${f2(Yh(-0.015))} 0.04,${f2(Yh(0.01))}M-0.27,${f2(Yh(0.0))}L-0.38,${f2(Yh(-0.02))}M0.27,${f2(Yh(0.0))}L0.38,${f2(Yh(-0.02))}`, stroke: gc, width: 0.03 });
   }
   if (look.hat === 'police') {
     // a peaked cap, front on: the wide soft crown, the band, the badge, the shiny peak
@@ -368,6 +373,7 @@ export function buildParts(look) {
   const L = { ...DEFAULT_LOOK, ...look, hands: { ...DEFAULT_LOOK.hands, ...(look && look.hands) } };
   const sk = skeletonFor(L), J = sk.J, R = sk.R, fem = sk.body === 'female', ST = sk.ST;
   if (sk.body === 'robot') return { sk, parts: robotParts(sk, L), look: L };
+  if (sk.view === 'side') return { sk, parts: sideParts(sk, L), look: L };
   const skin = L.skin, cloth = L.topColor, C = clothes(L);
   const slv = L.coat ? (L.coatColor || '#8a7350') : cloth;   // the coat's sleeves cover the shirt's
   const parts = {};
@@ -507,11 +513,13 @@ export function buildParts(look) {
     parts['foot' + s] = { bone: 'foot' + s, layer: 12, side: s, scaleAbout: ST.foot !== 1 ? [a, ST.foot] : null, shapes: [{ d: blob(mirror([[-0.12, -0.06], [0.1, -0.07], [0.25, 0.05], [0.27, 0.17], [0.02, 0.19], [-0.15, 0.17], [-0.16, 0.04]], k).map((p) => add(p, a))), fill: L.shoes, shade: true },
       { d: `M${P(add(a, [k * -0.15, 0.15]))}L${P(add(a, [k * 0.25, 0.165]))}`, stroke: '#f2f2f2', width: 0.035, seam: true }] };
   }
+  if (L.view === 'back') backParts(parts, sk, L, slv, torso);
   return { sk, parts, look: L };
 }
 
 // ---- render ------------------------------------------------------------------------
 function shapeSvg(sh, uid, i) {
+  if (sh.tf) { const { tf, ...rest } = sh; return `<g transform="${tf}">${shapeSvg(rest, uid, i)}</g>`; }
   if (sh.unit) { const { unit, ...rest } = sh; return `<g transform="scale(${unit})">${shapeSvg(rest, uid, i)}</g>`; }
   if (sh.clip) {
     // clipped to an outline, and optionally to a band of y (a print that stops at a hem)
@@ -681,4 +689,106 @@ function robotParts(sk, L) {
 }
 
 // The skeleton a look is drawn on (body + style, with the kit defaults).
-export const skeletonFor = (look = {}) => skeleton(look.body || DEFAULT_LOOK.body, look.style || DEFAULT_LOOK.style);
+export const skeletonFor = (look = {}) => (look.view === 'side' ? sideSkeleton : skeleton)(look.body || DEFAULT_LOOK.body, look.style || DEFAULT_LOOK.style);
+
+// ---- the back of a figure (look.view: 'back') ----------------------------------------
+// The front skeleton with nothing on the front: hair over the skull, a nape, a plain
+// back. For the foreground of an over-the-shoulder shot.
+function backParts(parts, sk, L, cloth, torso) {
+  const cy = sk.J.headBase[1] - 0.47, Y = (v) => cy + v, hair = L.hair, H = hairShapes(L.hairStyle, cy, L.body);
+  parts.head.shapes = [
+    { d: ell(0.39, Y(0.02), 0.07, 0.1) + ell(-0.39, Y(0.02), 0.07, 0.1), fill: L.skin },
+    { d: blob([[0, Y(-0.5)], [0.3, Y(-0.44)], [0.4, Y(-0.12)], [0.36, Y(0.2)], [0.2, Y(0.42)], [0, Y(0.45)], [-0.2, Y(0.42)], [-0.36, Y(0.2)], [-0.4, Y(-0.12)], [-0.3, Y(-0.44)]]), fill: L.skin }];
+  if (L.hairStyle !== 'bald') parts.head.shapes.push({ d: blob([[0, Y(-0.58)], [0.3, Y(-0.5)], [0.44, Y(-0.2)], [0.41, Y(0.08)], [0.28, Y(0.27)], [0, Y(0.31)], [-0.28, Y(0.27)], [-0.41, Y(0.08)], [-0.44, Y(-0.2)], [-0.3, Y(-0.5)]]), fill: hair });
+  if (H.extra) parts.head.shapes.push(...H.extra.map((d) => ({ d, fill: shade(hair, 0.82) })));
+  parts.torso.shapes = [{ d: torso, fill: cloth }, { d: 'M-0.2,-1.76Q0,-1.62 0.2,-1.76L0.17,-1.86Q0,-1.76 -0.17,-1.86Z', fill: shade(cloth, 0.82) }];
+}
+
+// ---- side view (look.view: 'side') ----------------------------------------------------
+// A second set of parts on its own rest skeleton, drawn facing screen RIGHT; mirror the
+// whole figure to face left. The joint names are the front rig's, so poses, reach() and
+// lip sync carry over. R is the near arm and leg, L the far one (drawn behind, a tone
+// darker). Positive degrees still turn clockwise: a hanging arm swings FORWARD with
+// NEGATIVE degrees. Bend the near and far limbs with the same sign.
+// Drawn so far: hair receding / topbun / buzz / bald (others get a plain cap), shirt + tie,
+// cardigan, trench coat, round glasses, moustache, stubble, every face, every mouth.
+export function sideSkeleton(body = 'female', style = 'slim') {
+  const f = skeleton(body, style), J = { ...f.J, chest: [0, -1.2], neck: [0, -1.74], headBase: [0.05, -1.92], headTop: [0.05, -2.92] };
+  for (const [s, k] of [['L', 0.05], ['R', -0.03]]) {
+    J['sh' + s] = [k, -1.54]; J['el' + s] = [k, -0.46]; J['wr' + s] = [k, 0.56]; J['tip' + s] = [k, 1.06];
+    J['hip' + s] = [k, 0.1]; J['kn' + s] = [k, 1.76]; J['an' + s] = [k, 3.32]; J['toe' + s] = [k + 0.36, 3.5];
+  }
+  return { ...f, J, view: 'side' };
+}
+const SIDE_MOUTH = { AI: [0.1, 0.075], E: [0.11, 0.045], O: [0.065, 0.065], U: [0.045, 0.036], etc: [0.085, 0.03], L: [0.085, 0.048] };
+SIDE_MOUTH.open = SIDE_MOUTH.AI; SIDE_MOUTH.mid = SIDE_MOUTH.etc;
+function sideHead(sk, L) {
+  const cx = sk.J.headBase[0], cy = sk.J.headBase[1] - 0.47, skin = L.skin, hair = L.hair, ink = '#2a1f1c', mouth = '#9b3f3f';
+  // a path in face units (centre 0,0) moved to the head: every pair of numbers is a point
+  const at = (d) => d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${f3(+x + cx)},${f3(+y + cy)}`);
+  const el = (x, y, a, b) => ell(x + cx, y + cy, a, b);
+  const line = (d, width = 0.032, stroke = ink) => ({ d: at(d), stroke, width });
+  const face = at('M0.02,-0.5C0.2,-0.5 0.32,-0.4 0.34,-0.2C0.35,-0.1 0.325,-0.06 0.33,0C0.35,0.05 0.44,0.095 0.45,0.13C0.45,0.17 0.4,0.18 0.355,0.182C0.36,0.2 0.385,0.215 0.38,0.24C0.375,0.255 0.36,0.258 0.35,0.264C0.365,0.272 0.375,0.295 0.36,0.315C0.345,0.33 0.35,0.36 0.345,0.4C0.33,0.47 0.22,0.49 0.12,0.465C0,0.43 -0.1,0.36 -0.14,0.27L-0.26,0.22C-0.42,0.12 -0.45,-0.06 -0.42,-0.22C-0.38,-0.42 -0.2,-0.5 0.02,-0.5Z');
+  const out = [{ d: face, fill: skin }];
+  if (L.stubble) out.push({ d: at('M0.4,0.13L0.2,0.16L-0.1,0.1L-0.2,0.3L0.1,0.5L0.4,0.5Z'), fill: '#3a3a44', opacity: 0.13, clip: face });
+  if (L.blush) out.push({ d: el(0.15, 0.15, 0.06, 0.04), fill: '#ee8f88', opacity: 0.5 });
+  const F = L.face, ex = 0.215, ey = 0.02;
+  // eye
+  if (F === 'cry' || F === 'shout') out.push(line(`M${ex - 0.05},${ey}Q${ex},${ey + 0.045} ${ex + 0.05},${ey}`));
+  else if (F === 'grin') out.push(line(`M${ex - 0.05},${ey + 0.02}Q${ex},${ey - 0.04} ${ex + 0.05},${ey + 0.02}`));
+  else if (F === 'deadpan' || F === 'sleepy') out.push({ d: at(`M${ex - 0.035},${ey}L${ex + 0.035},${ey}L${ex + 0.025},${ey + 0.035}L${ex - 0.02},${ey + 0.035}Z`), fill: ink }, line(`M${ex - 0.06},${ey - 0.004}L${ex + 0.055},${ey - 0.004}`, 0.026));
+  else { const w = F === 'surprised' || F === 'hopeful'; out.push({ d: el(ex, ey, w ? 0.04 : 0.032, w ? 0.058 : 0.043), fill: ink }); }
+  if (F === 'cry') out.push({ d: at(`M${ex - 0.03},${ey + 0.05}L${ex + 0.02},${ey + 0.05}L${ex - 0.01},${ey + 0.36}L${ex - 0.07},${ey + 0.35}Z`), fill: '#8fd0f2', opacity: 0.9 });
+  // brow: the front end is the inner end (sad lifts it, a frown drops it)
+  const [dy, tilt] = { sad: [-0.015, -0.032], cry: [-0.02, -0.04], hopeful: [-0.05, -0.025], frown: [0.01, 0.035], shout: [0, 0.045], surprised: [-0.05, 0], deadpan: [0.02, 0] }[F] || [0, 0];
+  out.push(line(`M${ex - 0.08},${f3(-0.115 + dy - tilt)}Q${ex + 0.01},${f3(-0.16 + dy)} ${ex + 0.09},${f3(-0.115 + dy + tilt)}`, 0.03));
+  if (L.eyebags) out.push(line(`M${ex - 0.05},0.1Q${ex},0.13 ${ex + 0.05},0.1`, 0.022, shade(skin, 0.76)));
+  // mouth: an opening cut in from the lips, clipped to the face
+  const my = 0.264, sw = L.mouth && SIDE_MOUTH[L.mouth], m = sw || (!L.mouth && { surprised: [0.05, 0.055], shout: [0.11, 0.09], cry: [0.1, 0.06], grin: [0.12, 0.05] }[F]);
+  if (m) out.push({ d: el(0.36, my + m[1] * 0.45, m[0], m[1]), fill: mouth, clip: face }, ...(m[1] > 0.04 && m[0] > 0.08 ? [{ d: el(0.36, my - m[1] * 0.3, m[0] * 0.8, 0.018), fill: '#fff', clip: face }] : []));
+  else out.push(line(`M0.35,${my}Q0.31,${f3(my + ({ smile: 0.012, hopeful: 0.012, sad: -0.012, frown: -0.012 }[F] || 0))} 0.26,${f3(my + ({ smile: -0.03, hopeful: -0.03, smirk: -0.03, sad: 0.035, frown: 0.03 }[F] || 0))}`, 0.028, mouth));
+  if (L.moustache) out.push({ d: at('M0.34,0.15C0.4,0.155 0.435,0.19 0.425,0.245C0.35,0.225 0.27,0.25 0.19,0.32C0.185,0.22 0.25,0.15 0.34,0.15Z'), fill: L.moustacheColor || hair });
+  const HAIR = {
+    receding: 'M0.14,-0.49C0,-0.62 -0.3,-0.6 -0.44,-0.37C-0.53,-0.2 -0.5,0.08 -0.36,0.24L-0.2,0.24C-0.17,0.14 -0.17,0.04 -0.12,-0.04L-0.03,0.05L0.03,0.03C0.05,-0.1 0.0,-0.18 0.05,-0.27C0.1,-0.34 0.14,-0.4 0.14,-0.49Z',
+    buzz: 'M0.31,-0.37C0.2,-0.54 -0.2,-0.56 -0.38,-0.38C-0.48,-0.2 -0.46,0.05 -0.34,0.16L-0.2,0.14C-0.16,0.06 -0.1,0.0 0.02,-0.04C0.06,-0.16 0.1,-0.26 0.31,-0.3Z',
+    topbun: 'M0.33,-0.36C0.22,-0.61 -0.2,-0.63 -0.4,-0.42C-0.53,-0.2 -0.48,0.1 -0.34,0.22L-0.2,0.2C-0.17,0.08 -0.12,0.02 -0.01,0.06C0.05,-0.08 0.12,-0.2 0.31,-0.26C0.35,-0.28 0.35,-0.32 0.33,-0.36Z',
+  };
+  if (L.hairStyle !== 'bald') out.push({ d: at(HAIR[L.hairStyle] || HAIR.topbun), fill: hair });
+  if (L.hairStyle === 'topbun' || L.hairStyle === 'bun') out.unshift({ d: el(-0.2, -0.63, 0.17, 0.15), fill: shade(hair, 0.82) });
+  out.push({ d: el(-0.09, 0.04, 0.06, 0.095), fill: skin }, { d: el(-0.095, 0.05, 0.026, 0.05), fill: shade(skin, 0.84) });
+  if (L.glasses) out.push({ d: el(0.235, 0.025, 0.082, 0.105), fill: '#dfeefa', opacity: 0.22 }, { d: el(0.235, 0.025, 0.082, 0.105) + at('M0.155,0L-0.06,-0.02M0.315,0.0L0.35,-0.01'), stroke: L.glassesColor || '#2a2a30', width: 0.03 });
+  return out;
+}
+function sideParts(sk, L) {
+  const J = sk.J, R = sk.R, ST = sk.ST, fem = sk.body === 'female', C = clothes(L), cloth = L.topColor, slv = L.coat ? (L.coatColor || '#8a7350') : cloth, parts = {};
+  parts.head = { bone: 'head', layer: 60, shapes: sideHead(sk, L), scaleAbout: ST.head !== 1 ? [J.headBase, ST.head] : null };
+  parts.neck = { bone: 'neckB', layer: 28, shapes: [{ d: capsule([-0.03, -1.6], [J.headBase[0] - 0.02, J.headBase[1] - 0.06], 0.135, 0.12), fill: L.skin }] };
+  const k = ST.torso, P0 = (pts) => pts.map(([x, y]) => [x * k, y]);
+  const torso = blob(P0(fem ? [[-0.1, -1.76], [-0.24, -1.55], [-0.27, -1.15], [-0.19, -0.6], [-0.25, -0.1], [0.24, -0.08], [0.2, -0.55], [0.3, -1.05], [0.22, -1.5], [0.09, -1.72]] : [[-0.1, -1.76], [-0.27, -1.55], [-0.31, -1.1], [-0.26, -0.55], [-0.26, -0.1], [0.27, -0.08], [0.31, -0.5], [0.3, -1.1], [0.23, -1.5], [0.09, -1.72]]));
+  const ts = [{ d: torso, fill: cloth }];
+  if (L.top === 'shirt') {
+    if (L.tieColor) ts.push({ d: `M${f2(0.1 * k)},-1.66C${f2(0.24 * k)},-1.5 ${f2(0.31 * k)},-1.2 ${f2(0.31 * k)},-0.52L${f2(0.2 * k)},-0.62C${f2(0.21 * k)},-1.1 ${f2(0.16 * k)},-1.4 ${f2(0.05 * k)},-1.58Z`, fill: L.tieColor, clip: torso });
+    ts.push({ d: `M-0.13,-1.8L0.16,-1.72L0.2,-1.54L0.02,-1.62L-0.16,-1.66Z`, fill: shade(cloth, 0.92) });
+  }
+  if (L.top === 'cardigan') ts.push({ d: `M-0.05,-1.8L0.16,-1.74L${f2(0.33 * k)},-1.0L0.1,-1.5Z`, fill: L.collar, clip: torso }, { d: `M-0.04,-1.74C0.08,-1.5 0.2,-1.2 ${f2(0.27 * k)},-0.98L${f2(0.17 * k)},-0.55L${f2(0.21 * k)},-0.1`, stroke: shade(cloth, 0.76), width: 0.05, clip: torso });
+  if (L.coat) ts.push({ d: blob(P0([[-0.08, -1.8], [-0.29, -1.58], [-0.34, -1.1], [-0.3, -0.5], [-0.32, 0.02], [0.18, 0.02], [0.17, -0.5], [0.16, -1.05], [0.12, -1.45], [0.04, -1.75]])), fill: slv }, { d: `M-0.12,-1.86L0.05,-1.8L${f2(0.23 * k)},-1.42L${f2(0.15 * k)},-1.36L${f2(0.19 * k)},-1.28L${f2(0.14 * k)},-0.86L-0.02,-1.5Z`, fill: shade(slv, 0.8) });
+  parts.torso = { bone: 'spine', layer: 30, shapes: ts };
+  parts.pelvis = { bone: 'root', layer: 25, shapes: [{ d: blob(P0([[-0.24, -0.14], [-0.3, 0.12], [-0.2, 0.34], [0.12, 0.34], [0.26, 0.12], [0.24, -0.14]])), fill: C.pants }] };
+  const HS = L.flat ? ST.hand * 1.45 : ST.hand, RW = L.flat ? (HAND_WRIST * HU * HAND_SCALE * HS) / 2 : R.wr;
+  for (const [s, near] of [['L', false], ['R', true]]) {
+    const dim = (c) => (near ? c : shade(c, 0.84)), sleeveC = dim(C.long ? slv : L.skin), pant = dim(C.pants);
+    parts['upper' + s] = { bone: 'upper' + s, layer: near ? 50 : 4, side: s, shapes: [{ d: capsule(J['sh' + s], J['el' + s], R.sh * 1.05, R.el), fill: sleeveC }] };
+    const fore = [{ d: capsule(J['el' + s], J['wr' + s], R.el, RW), fill: sleeveC }];
+    if (L.coat || L.cuff) fore.push({ d: `M${P(add(J['wr' + s], [-RW * 0.8, -0.05]))}L${P(add(J['wr' + s], [RW * 0.8, -0.05]))}`, stroke: shade(sleeveC, 0.76), width: 0.05 });
+    parts['fore' + s] = { bone: 'fore' + s, layer: near ? 51 : 5, side: s, shapes: fore };
+    const hk = L.hands[s], hp = typeof hk === 'object' ? hk : HAND_POSES[hk];
+    parts['hand' + s] = { bone: 'hand' + s, layer: near ? 52 : 6, side: s, mirror: -1, flip: !!(hp && hp.flip), origin: J['wr' + s], handScale: HS, shapes: handShapes(hk, dim(L.skin)) };
+    parts['thigh' + s] = { bone: 'thigh' + s, layer: near ? 14 : 1, side: s, shapes: [{ d: capsule(J['hip' + s], J['kn' + s], R.hip * 0.95, R.kn), fill: pant }] };
+    parts['shin' + s] = { bone: 'shin' + s, layer: near ? 13 : 0, side: s, shapes: [{ d: capsule(J['kn' + s], J['an' + s], R.kn, R.an), fill: pant }] };
+    const a = J['an' + s];
+    parts['foot' + s] = { bone: 'foot' + s, layer: near ? 15 : 2, side: s, shapes: [{ d: blob([[-0.17, -0.06], [0.1, -0.09], [0.3, 0.04], [0.5, 0.1], [0.54, 0.2], [0.1, 0.23], [-0.17, 0.22], [-0.21, 0.08]].map((p) => add(p, a))), fill: dim(L.shoes) }] };
+    // the coat falls over the thigh
+    if (L.coat) parts['coat' + s] = { bone: 'thigh' + s, layer: near ? 26 : 3, shapes: [{ d: sleeve([J['hip' + s][0], 0], J['kn' + s], R.hip * 1.1, R.kn * 1.2, 0.62, 1.12), fill: dim(slv) }] };
+  }
+  return parts;
+}

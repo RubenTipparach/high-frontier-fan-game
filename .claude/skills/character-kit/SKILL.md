@@ -254,8 +254,18 @@ page with Playwright (`NODE_PATH=$(npm root -g)`) and screenshot it.
 - **A new expression or hair style:** a case in `faceShapes` / `hairShapes`,
   drawn on the face centre `cy`; hair that falls behind the body goes in `back`.
   Add the name to `OPTIONS`.
-- **A new view (3/4, side, back):** a new skeleton and part set; keep the joint
-  names so poses and the app carry over.
+- **Views that exist:** front; `look.turn` (-1 to 1) for a three-quarter head on the
+  front body; `look.view: 'back'` for an over-the-shoulder foreground; `look.view:
+  'side'` (its own `sideSkeleton`, facing screen right, mirror to face left, same joint
+  names, so poses, `reach` and lip sync carry over). In side view R is the near limb,
+  an arm swings forward with negative degrees, sitting is thigh -88 / shin +90. Side
+  hair is drawn for receding, topbun, buzz and bald; beards, hats and jackets are not
+  drawn from the side yet. See them all in `tools/animatic/good-cop-sad-cop/views.html`.
+- **Holding something** (owner: "his hands arent holding the note pad"): a hand NEXT to
+  a sheet is not holding it. Draw the arms and hands first, wrists just outside the
+  edges and the hands angled in, then the sheet over the fingers, then a thumb over the
+  sheet's front edge (`thumb()` in good-cop-sad-cop/anim.js). A box in profile rests ON
+  the hands, thumb up its side.
 
 ## Checks before showing anyone
 
