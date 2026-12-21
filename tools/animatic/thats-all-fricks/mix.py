@@ -1,11 +1,10 @@
 # Sound track for "That's All, Fricks!": a soft studio room tone, the show's sax
-# and slap-bass theme, a door, the crash, the studio audience (audience.py; the
+# and slap-bass theme, a door, the crash, the studio audience (real CC0 recordings in art/sfx/; the
 # laugh track is a cast member and gets its cues from schedule.json 'aud') and the
 # scratch VO. Writes track.wav and ends.json {freeze, cut, end}.
 import json, os, re, sys, wave
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from audience import crowd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SR = 44100
@@ -16,7 +15,7 @@ roar = next(a for a in S['aud'] if a['panel'] == LAST)
 FREEZE = roar['t'] + 0.9                       # the yellowed freeze frame, on the roar
 CUT = P[LAST]['start'] + P[LAST]['dur']        # the logo card slams on
 BLACK = CUT + 3.6                              # black, silence
-END = BLACK + 2.6                              # ... a lone "wooo"
+END = BLACK + 2.6                              # ... one last little cheer
 N = int(END * SR)
 mix = np.zeros(N)
 rng = np.random.default_rng(7)
@@ -88,52 +87,58 @@ t = tt(CUT); put(0.010 * bandnoise(CUT, 60, 500) + 0.012 * np.sin(2 * np.pi * 60
 theme(0.25, 4)
 t1 = {b['name']: b['t'] for b in P[1]['beats']}
 for k in ('GARY', 'LINDA', 'KYLE', 'DOUG'): put(wood() * 0.5, t1[k] + 0.75)
-# P2 the front door: open, then shut behind Gary
-def door(close=False):
-    d = 0.35; x = bandnoise(d, 80, 900) * env(d, 0.004, 0.08 if close else 0.14)
-    x = x * (0.5 if close else 0.25)
-    if not close:                              # the hinge
-        c = glide(0.25, 500, 380) * env(0.25, 0.01, 0.1) * 0.06; x[:len(c)] += c
-    return x
-put(door(), P[2]['start'] + 0.05); put(door(True), word_t("I'm home", 'home', 'e') + 0.3)
-# P10 the crash: tyres screech, a car through the wall, rubble, then nothing at all
-s10 = P[10]['start']
-d = 1.3; tsc = tt(d)
-screech = np.sin(2 * np.pi * np.cumsum(1250 + 180 * np.sin(2 * np.pi * 7 * tsc) - 250 * tsc / d) / SR) * 0.5 + bandnoise(d, 900, 3200) * 0.6
-put(screech * np.clip(tsc / 0.3, 0, 1) * np.clip((d - tsc) / 0.05, 0, 1) * 0.12, s10 + 0.2)
-hit = s10 + 1.5
-put(glide(0.8, 90, 35) * env(0.8, 0.002, 0.35) * 0.7, hit)                 # body thump
-put(bandnoise(1.6, 120, 3500) * env(1.6, 0.002, 0.4) * 0.35, hit)           # wall coming in
-for k in range(14):                                                          # bricks and plaster settling
-    put(bandnoise(0.06, 300, 2500) * env(0.06, 0.002, 0.02) * rng.uniform(0.08, 0.2), hit + 0.4 + rng.uniform(0, 1.2))
-put(np.sin(2 * np.pi * 1900 * tt(0.5)) * env(0.5, 0.002, 0.12) * 0.015, hit + 0.15)   # a hubcap
-# the studio audience
+# every sound effect and every audience reaction is a real CC0 recording
+# (art/sfx/, sources in art/sfx/CREDITS.md). Owner: the synthesized laugh track,
+# cheers and effects were awful; "all audience reactions MUST use real audio".
 def load_sfx(name):
     import subprocess
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HERE, 'art', 'sfx', name), '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, dtype=np.int16).astype(float) / 32768
     return x / np.abs(x).max()
-AWW = load_sfx('aww-phmiller42-cc0.mp3')
+def fit(x, d, tail=0.5):
+    # cut a clip to its cue length plus a tail, fading out (never stretched)
+    x = x[:int((d + tail) * SR)].copy()
+    f = min(len(x), int(tail * SR)); x[-f:] *= np.linspace(1, 0, f)
+    return x
+def mixdown(*parts):
+    n = max(len(p) for p, _ in parts); out = np.zeros(n)
+    for p, g in parts: out[:len(p)] += p * g
+    return out / np.abs(out).max()
+SFX = {k: load_sfx(f) for k, f in {
+    'aww': 'aww-phmiller42-cc0.mp3', 'clap1': 'applause1-jayfrosting-cc0.mp3', 'clap2': 'applause2-jayfrosting-cc0.mp3',
+    'big': 'laugh-big.mp3', 'lone': 'laugh-lone.mp3', 'cheer': 'cheer.mp3', 'cheer2': 'cheer-short.mp3', 'ooh': 'ooh.mp3',
+    'crash': 'crash.mp3', 'door_open': 'door-open.mp3', 'door_shut': 'door-shut.mp3'}.items()}
+LAUGHS = [load_sfx(f'laugh-{c}.mp3') for c in 'abcdf']        # one radio-show audience, burst by burst
+BIG = [load_sfx('laugh-e.mp3'), load_sfx('laugh-g.mp3')]       # its two longest, loudest bursts
+# P2 the front door: open, then shut behind Gary
+put(SFX['door_open'] * 0.35, P[2]['start'] + 0.05); put(SFX['door_shut'] * 0.4, word_t("I'm home", 'home', 'e') + 0.3)
+# P10 the crash: tyres squeal, then the car through the wall (the clip's impact is 1.37 s in)
+s10 = P[10]['start']; hit = s10 + 1.5
+put(SFX['crash'] * 0.6, hit - 1.37)
+# the studio audience
 def reaction(a, seed):
     k, d, lv = a['kind'], a['d'], a['level']
-    if k == 'ovation':                         # a roar of laughs and cheering, one whistle (no claps: owner)
-        x = crowd('laugh', d, 36, seed, 1.0); y = crowd('whoop', d, 28, seed + 1, 1.0)
-        n = max(len(x), len(y)); out = np.zeros(n); out[:len(x)] += x; out[:len(y)] += y * 0.9
-        w = glide(0.55, 1400, 2300) * env(0.55, 0.02, 0.3) * 0.08; out[int(0.5 * SR):int(0.5 * SR) + len(w)] += w
-        return out / np.abs(out).max() * 0.5 * lv
-    if k in ('hysteria', 'roar'):
-        x = crowd('laugh', d, 40, seed, 1.0); y = crowd('whoop', d, 30, seed + 1, 1.0)
-        n = max(len(x), len(y)); out = np.zeros(n); out[:len(x)] += x; out[:len(y)] += y * 0.55
-        return out / np.abs(out).max() * 0.5 * lv
-    if k == 'lone': return crowd('laugh', d, 1, seed, lv)
-    if k == 'aww': return AWW * lv * 0.5        # a real studio-audience aww (CC0, see art/sfx/CREDITS.md)
-    return crowd(k, d, 24, seed, lv)
+    if k == 'laugh': x = fit(LAUGHS[seed % len(LAUGHS)], d)
+    elif k == 'lone': x = fit(SFX['lone'], d, 0.3)
+    elif k == 'applause': x = fit(SFX['clap1' if seed % 2 else 'clap2'], d)
+    elif k == 'aww': x = fit(SFX['aww'], d)
+    elif k == 'ooh': x = fit(SFX['ooh'], d)
+    elif k == 'whoop': x = fit(SFX['cheer2'], d)
+    elif k == 'ovation': x = mixdown((fit(SFX['clap1'], d), 1.0), (fit(SFX['cheer'], d), 0.8))
+    elif k == 'roar': x = mixdown((fit(BIG[seed % 2], d), 1.0), (fit(SFX['clap2'], d), 0.6))
+    elif k == 'hysteria': x = mixdown((fit(SFX['big'], d), 1.0), (fit(BIG[(seed + 1) % 2], d), 0.8))
+    else: return np.zeros(1)                    # 'silence'
+    # level by loudness, not peak: a sitcom laugh sits a few dB under the lines
+    body = x[:int(d * SR)] if len(x) > int(d * SR) else x
+    target = {'lone': -27.0}.get(k, -19.0) + 20 * np.log10(max(lv, 0.05))
+    x = x * 10 ** ((target - 20 * np.log10(np.sqrt((body ** 2).mean()) + 1e-9)) / 20)
+    return x / max(1.0, np.abs(x).max() / 0.95)
 for i, a in enumerate(S['aud']):
-    put(reaction(a, 100 + i), a['t'], 0.7)
-# the freeze, the logo card, black, a lone "...wooo"
+    put(reaction(a, i), a['t'])
+# the freeze, the logo card, black, one last little cheer
 theme(FREEZE, 2)
 put(wood(), CUT - 0.02); put(slap(E, 0.8), CUT, 0.8)
-put(crowd('whoop', 0.9, 1, 7, 0.45), BLACK + 1.0, 0.7)
+put(fit(SFX['cheer2'], 1.2) * 0.25, BLACK + 1.0, 0.7)
 # VO
 for l in S['lines']:
     with wave.open(os.path.join(HERE, l['wav'])) as w:

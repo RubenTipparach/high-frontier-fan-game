@@ -14,14 +14,14 @@
    "kind": "est",
    "shot": "INT. Living room, medium on the front door.",
    "action": "Gary comes in through the front door with his briefcase and throws his arms wide. The door swings shut behind him.",
-   "sound": "Door, hinge, door shut. Whoops and a laugh: the audience loves Gary.",
+   "sound": "Door, hinge, door shut. Whoops and applause: the audience loves Gary.",
    "voice": "Gary: big sitcom-dad entrance."
   },
   "3": {
    "kind": "dia",
    "shot": "Wide three-shot: Linda and Kyle on the couch, Gary standing. Then a snap close-up on Gary.",
    "action": "Linda gives him the news without moving. Kyle shrugs. Gary, still grinning, takes the beat; then a glance straight at the camera.",
-   "sound": "A big laugh on \"shoplifting\". The LAUGH sign lights.",
+   "sound": "A big laugh on \"shoplifting\".",
    "voice": "Linda: dry, flat. Gary: none."
   },
   "4": {
@@ -35,7 +35,7 @@
    "kind": "dia",
    "shot": "Three-shot, then a tight close-up on Gary, to camera.",
    "action": "\"That's not funny, son.\" The audience laughs harder. Gary turns to us: \"It's NOT!\" The audience applauds.",
-   "sound": "A bigger laugh, then another, the LAUGH sign lit.",
+   "sound": "A bigger laugh, then applause.",
    "voice": "Gary: losing it on the second line."
   },
   "6": {
@@ -49,7 +49,7 @@
    "kind": "dia",
    "shot": "Two-shot, then a slow push onto Linda through the ovation.",
    "action": "Gary points: \"You know what, Linda?\" Linda: \"I want a divorce.\" The audience gives it a standing ovation; Linda turns her head to us, very slowly.",
-   "sound": "Wild cheering, laughing and one long whistle. It goes on too long.",
+   "sound": "Wild cheering and applause. It goes on too long.",
    "voice": "Linda: no emotion at all."
   },
   "8": {
@@ -153,8 +153,8 @@
     120
    ],
    "notes": [
-    "Built from about thirty different voices of a many-speaker voice model, each laughing, whooping or going ooh and aww in its own way, in a small studio room, rolled off so it stays soft on the ears.",
-    "On screen as the LAUGH / CHEER sign."
+    "Real studio-audience recordings (CC0, Freesound): a vintage radio-show audience for the laughs, studio applause, a crowd cheer, an ooh and an aww.",
+    "Heard, never shown: no on-screen sign."
    ]
   }
  ],
@@ -165,7 +165,7 @@
   ],
   [
    "Audience",
-   "Laughs, whoops, oohs, a real recorded aww (CC0), an ovation with a whistle, one lone laugh, one lone woo. Every cue lights the sign."
+   "Laughs, applause, cheers, an ooh and an aww, all real CC0 recordings, an ovation, one lone laugh, one last little cheer over black."
   ],
   [
    "Room",

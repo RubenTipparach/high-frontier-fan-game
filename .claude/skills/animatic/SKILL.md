@@ -99,7 +99,7 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 |---|---|---|---|
 | 1 | `return-to-office/` | Duke (Botany Bay Convicts), Anselm (Vatican Observers) | Return-to-office email at Neptune. 1:16. |
 | 2 | `secret-santa/` | Vee (VR Simulcasters), Malcolm (Malcolm) | Livestreamed Secret Santa; festive module set. About 0:38. The owner asked for a non-IT topic and different characters than episode 1. |
-| - | `thats-all-fricks/` | Gary, Linda, Kyle, Doug (original, not High Frontier) | 90s sitcom parody; the laugh track is the villain. Crowd built from the libritts_r many-speaker voice (`audience.py`); the aww is a CC0 Freesound recording (`art/sfx/`). No applause anywhere (owner: annoying). About 1:34. |
+| - | `thats-all-fricks/` | Gary, Linda, Kyle, Doug (original, not High Frontier) | 90s sitcom parody; the laugh track is the villain. every reaction and effect is a real CC0 recording (`art/sfx/`); no on-screen sign. About 1:34. |
 
 ## Rules the owner set (do not relearn them)
 
@@ -186,12 +186,21 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 - The audio cannot be listened to here: say so, and check cue times numerically
   (word times vs the frame where the gag starts).
 
-## Laugh track rules (owner)
+## Laugh track and sound rules (owner)
 
-- **No applause or clapping.** Synthesized claps were rejected as annoying; an
-  "ovation" is laughs plus cheering and a whistle.
-- **Recorded reactions must be CC0.** Synthesized awws sounded bad; use a real
-  CC0 recording (Freesound pages load even though search is blocked; check the
-  license link on the sound page). Keep the file under `<ep>/art/sfx/` with a
-  `CREDITS.md` row (source URL, author, license). CC BY files are out: they need
-  an on-screen credit.
+- **Every audience reaction is a real recording. Never synthesize one.** The
+  owner rejected the synthesized laughs, cheers, oohs and awws as awful
+  ("all audience reactions MUST use real audio sample"). Sound effects (doors,
+  crashes) are real recordings too. Only the theme music may be synthesized.
+- **Applause stays in; no on-screen sign.** A LAUGH / APPLAUSE sign was rejected
+  ("get rid of this"); the laugh track is heard, never shown.
+- **CC0 only.** Freesound sound pages load even though its search is blocked:
+  find candidates with a web search, open each page, read its license link, take
+  the `cdn.freesound.org/previews/...-hq.mp3`. CC BY files are out (they need an
+  on-screen credit).
+- **Cut, do not stretch.** Plot each file's loudness to find bursts (a vintage
+  audience recording breaks into clean laugh bursts), cut them into
+  `<ep>/art/sfx/` with ffmpeg (fade out), and log source / author / cut in
+  `art/sfx/CREDITS.md`. Check a laugh clip has no talking with the faster-whisper
+  VAD (`vad_filter=True` finds 0 s of speech); whisper's text is useless on
+  noise, it invents words.

@@ -1,7 +1,7 @@
 // "That's All, Fricks!": window.renderFrame(t) draws the frame at t seconds.
-// Paper puppets (character kit) over pre-rendered Blender sets; the studio
-// audience gets an LAUGH / CHEER sign that lights on every cue (the laugh
-// track is the villain, so it is on screen).
+// Paper puppets over pre-rendered Blender sets; the laugh track is the villain,
+// heard and never shown (owner: no on-screen sign).
+
 import { drawCutout, restPose, fk, reach, skeletonFor, ROOT_TO_SOLE } from '../../../scripts/rig2d/cutout.mjs';
 import { GARY, LINDA, KYLE, DOUG } from './cast.js';
 
@@ -164,22 +164,6 @@ function nameCardV(name, k, sub) {
   if (k <= 0) return '';
   const e = ease(k / 0.25);
   return `<g opacity="${f(e)}">${sub ? script(90, 1270, sub, 54, '#fff') : ''}${script(90, 1380, name, 96)}</g>`;
-}
-
-// ---- the studio sign: lights on every audience cue ----
-const SIGN = { laugh: 'LAUGH', lone: 'LAUGH', hysteria: 'LAUGH', roar: 'LAUGH', ovation: 'CHEER', whoop: 'CHEER', ooh: 'OOOH', aww: 'AWWW' };
-function cueAt(t) {
-  let best = null;
-  for (const a of S.aud) if (t >= a.t - 0.05 && t < a.t + a.d * 0.85) best = a;
-  return best;
-}
-function sign(t, x, y, s) {
-  const a = cueAt(t);
-  if (!a) return '';
-  const k = clamp((t - a.t) / 0.08) * clamp((a.t + a.d * 0.85 - t) / 0.25);
-  const word = SIGN[a.kind] || 'LAUGH', w = word.length * 6.4 + 10, flick = 0.85 + 0.15 * Math.sin(t * 60);
-  return `<g opacity="${f(k * flick)}" transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><rect x="${f(-w / 2 - 2)}" y="-9" width="${f(w + 4)}" height="15" rx="2" fill="#2a0a0a"/>`
-    + `<rect x="${f(-w / 2)}" y="-7" width="${f(w)}" height="11" rx="1.4" fill="#e0242c"/><text x="0" y="1.8" text-anchor="middle" font-family="Inter, DejaVu Sans, sans-serif" font-weight="700" font-size="8" fill="#fff4d6" letter-spacing=".6">${word}</text></g>`;
 }
 
 // ---- panels: { plate, cam:[scale, cx, cy], svg, hud, freeze } ----
@@ -448,7 +432,7 @@ window.renderFrame = (t) => {
     // the cam transform zooms about (cx, cy): map the window centre through it
     const sx = cx + (wx - cx) * s, x0 = clamp(sx - half, 0, 320 - VW);
     svgEl.setAttribute('viewBox', `${f(x0)} 0 ${f(VW)} 180`);
-    hud.innerHTML = `<g transform="translate(${f(x0)} 0)">${sign(t, VW / 2, 16, 0.9)}</g>` + TV;
+    hud.innerHTML = `<g transform="translate(${f(x0)} 0)"></g>` + TV;
     let o = subsV(t);
     if (p.n === 1) {
       const b = P[1].beats.find((x) => t >= x.t && t < x.t + x.d) || P[1].beats[0], lt = t - b.t;
@@ -462,7 +446,7 @@ window.renderFrame = (t) => {
     }
     over.innerHTML = o;
   } else {
-    hud.innerHTML = (fr.hud || '') + sign(t, 290, 16, 1) + subs(t) + TV;
+    hud.innerHTML = (fr.hud || '') + subs(t) + TV;
   }
 };
 await document.fonts.ready;

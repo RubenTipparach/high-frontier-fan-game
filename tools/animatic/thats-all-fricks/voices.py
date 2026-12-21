@@ -30,7 +30,7 @@ INTRO_AUD = [('whoop', 'DOUG', 0.7, 1.2, 0.5)]               # (kind, beat, offs
 PANELS = [
     # 2 front door
     (2.5, 0.4, 0.2, [('GARY', "Frick yeah, I'm home!", "Frick yeah, I'm home!"),
-                     ('AUD', 'laugh', 2.2, 1.2, 0.8)]),
+                     ('AUD', 'applause', 2.2, 1.2, 0.8)]),
     # 3 couch
     (3.0, 0.2, 1.0, [('LINDA', 'Sit down, Gary. Kyle got arrested.', 'Sit down, Gary. Kyle got arrested.'),
                      ('LINDA', 'For shoplifting.', 'For shoplifting.'),
@@ -43,7 +43,7 @@ PANELS = [
     (3.0, 0.1, 0.3, [('GARY', "That's not funny, son.", "That's not funny, son."),
                      ('AUD', 'laugh', 2.6, 1.5, 1.0),
                      ('GARY', "It's NOT!", "It's not!"),
-                     ('AUD', 'laugh', 2.0, 1.4, 0.8)]),
+                     ('AUD', 'applause', 2.0, 1.4, 0.8)]),
     # 6 never home
     (3.0, 0.3, 0.2, [('LINDA', "This is your fault. You're never home.", "This is your fault. You're never home."),
                      ('GARY', "I'm home right now!", "I'm home right now!"),
