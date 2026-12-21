@@ -1,0 +1,21 @@
+<!doctype html><html><body style="margin:0;background:#f4efe6"><svg id="s" viewBox="0 0 320 160" width="1600" height="800" style="font:5px Inter,sans-serif"></svg>
+<script type="module">
+// Proportion check (owner's 8-head guides): each figure at rest, arms straight down,
+// with a head-unit ruler and the landmarks the guides mark.
+import { drawCutout, restPose, skeletonFor, fk } from '/scripts/rig2d/cutout.mjs';
+import { GARY, LINDA, KYLE, DOUG } from '/tools/animatic/thats-all-fricks/cast.js';
+const L = [GARY, LINDA, KYLE, DOUG]; let o = '';
+const foot = 152, h = 19;
+L.forEach((look, i) => {
+  const x = 50 + i * 72, pose = restPose(x, foot, h);
+  const sk = skeletonFor(look), { joints: J } = fk(sk, pose);
+  const lines = [['head top', J.headTop[1]], ['chin', J.headBase[1]], ['elbow', J.elL[1]], ['wrist', J.wrL[1]], ['tip', J.tipL[1]], ['knee', J.knL[1]], ['sole', foot]];
+  if (i === 0) {
+    const top = J.headTop[1], hd = J.headBase[1] - J.headTop[1];
+    for (let k = 0; top + k * hd <= foot + 0.1; k++) o += `<line x1="4" x2="316" y1="${top + k * hd}" y2="${top + k * hd}" stroke="#9bb" stroke-width="0.25" stroke-dasharray="1 1"/><text x="4" y="${top + k * hd - 0.6}" fill="#799">${k}</text>`;
+  }
+  for (const [n, y] of lines) o += `<line x1="${x + 14}" x2="${x + 24}" y1="${y}" y2="${y}" stroke="#c44" stroke-width="0.3"/><text x="${x + 25}" y="${y + 1.5}" fill="#c44">${n}</text>`;
+  o += drawCutout({ id: 'c' + i, look: { ...look, hands: { L: 'relaxed', R: 'relaxed' } }, pose });
+});
+document.getElementById('s').innerHTML = o; window.ready = true;
+</script></body></html>

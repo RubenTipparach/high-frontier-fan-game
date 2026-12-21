@@ -1,0 +1,17 @@
+// @title Good Cop, Sad Cop: The Alley
+// @cycles 5
+// @reverb 0.6
+// @drumkit 40
+// @mix gm_acoustic_bass vol=105
+// @mix gm_vibraphone vol=50 pan=-20
+// @mix gm_tremolo_strings vol=60
+// @mix gm_muted_trumpet vol=62 pan=25
+// @mix drums vol=70
+// Night, rain. The lament's first three notes on a far-off muted trumpet.
+setcps(75/60/4)
+stack(
+  note("<[d2 ~ ~ [~ a1]] [d2 ~ ~ [~ c2]] [bb1 ~ ~ [~ a1]] [a1 ~ ~ ~] d2>").s("gm_acoustic_bass").gain(0.9),
+  note("<[d3,a3,f4] [d3,a3,e4] [d3,bb3,f4] [cs3,g3,e4] [d3,a3,e4]>").s("gm_tremolo_strings").gain(0.4),
+  note("<[~ ~ [e5 a4] ~] ~ [~ ~ [f5 d5] ~] ~ ~>").s("gm_vibraphone").gain(0.55),
+  note("<[~ [~ d4] a4@2] [~ [bb4 a4] ~ ~] ~ ~ ~>").s("gm_muted_trumpet").gain(0.75),
+  s("<[rd ~ ~ [~ rd]]>").gain(0.3))

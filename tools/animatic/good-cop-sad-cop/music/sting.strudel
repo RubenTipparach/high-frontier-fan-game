@@ -1,0 +1,16 @@
+// @title Good Cop, Sad Cop: Sting
+// @cycles 2
+// @reverb 0.7
+// @mix gm_acoustic_piano vol=120
+// @mix gm_contrabass vol=130
+// @mix gm_timpani vol=70
+// @mix gm_muted_trumpet vol=80
+// @mix drums vol=80
+// Our own two hits: a low cluster, then the tritone under it, a rim shot on each.
+setcps(100/60/4)
+stack(
+  note("<[[d2,a2,eb3]@0.75 [gs1,d2,a2]@3.25] ~>").s("gm_acoustic_piano"),
+  note("<[d2@0.75 gs1@3.25] ~>").s("gm_contrabass"),
+  note("<[d2@0.75 gs1@3.25] ~>").s("gm_timpani"),
+  note("<[~@0.75 [eb5,a4]@1.2 ~@2.05] ~>").s("gm_muted_trumpet").gain(0.8),
+  s("<[rim@0.75 rim@3.25] ~>").gain(1))
