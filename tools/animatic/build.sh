@@ -15,7 +15,7 @@ SETS=0; ONLY=""
 while [ $# -gt 0 ]; do case "$1" in --sets) SETS=1 ;; --only) ONLY="$2"; shift ;; esac; shift; done
 [ -x "$PY" ] || "$HERE/setup.sh"
 
-if [ $SETS = 1 ] || [ ! -s "$EP/sets/interior.jpg" ]; then
+if [ $SETS = 1 ] || ! ls "$EP"/sets/*.jpg >/dev/null 2>&1; then   # any rendered set means skip
   "$PY" "$EP/render_sets.py" "$EP/sets"
 fi
 # sets ported from Pale-Blue-Dot's station mockup (station/README in the skill)
