@@ -99,6 +99,7 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 |---|---|---|---|
 | 1 | `return-to-office/` | Duke (Botany Bay Convicts), Anselm (Vatican Observers) | Return-to-office email at Neptune. 1:16. |
 | 2 | `secret-santa/` | Vee (VR Simulcasters), Malcolm (Malcolm) | Livestreamed Secret Santa; festive module set. About 0:38. The owner asked for a non-IT topic and different characters than episode 1. |
+| - | `thats-all-fricks/` | Gary, Linda, Kyle, Doug (original, not High Frontier) | 90s sitcom parody; the laugh track is the villain. Crowd built from the libritts_r many-speaker voice (`audience.py`). About 1:34. |
 
 ## Rules the owner set (do not relearn them)
 
@@ -126,6 +127,30 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
   `sun.light_linking.receiver_collection` / `blocker_collection` = the outside
   collection). Interiors are lit by their own fixtures. ("No sunlight on interior at all.
   Only on Neptune.")
+- **House sets (owner critique on the sitcom living room, 2026-12-21).** Stairs run
+  along the back wall BEHIND the sofa, at 30-37 degrees (35 used), never a steep
+  ladder. The flight climbs toward the side the owner asks for (here: up to the
+  RIGHT) and its bottom step stands in OPEN floor with a clear walk-up, so a puppet can
+  plausibly reach it: keep the sofa forward of and to one side of the foot of the
+  stairs, and nothing (lamp, table) in that path. Treads are FLUSH with the step faces
+  (no nosing sticking out past the stair wall), and anything hung on the stair wall
+  (a painting) sits fully below the stringer and in front of it, never crossing it.
+  Props never pass into walls (check a plant's leaves against the side wall, a floor
+  lamp's base against the corner). Keep openings (door, hatch, window) spaced so their
+  frames never touch each other or the stairs. Check every set render at full size for
+  intersections before sending.
+- **Windows and frames (owner, 2026-12-21: "you just make a frame and extrude", "or
+  just boolean it").** A frame is ONE solid: a rectangle with a rectangular hole,
+  extruded (`frame()` in `thats-all-fricks/render_sets.py`, bmesh), or a box with a
+  boolean hole. Never assemble one from many overlapping boxes: the overlaps leave
+  black specks and gaps at the corners. A window is: the wall opening (boolean), a
+  liner frame through the wall's depth, a casing frame on the wall face that goes ALL
+  the way round, a sill, and a sash frame with a meeting rail.
+- **The view outside a window is a flat painted backing**, not 3D scenery: draw a
+  simple SVG (sky gradient, clouds, tree line, rooftops, hedge), render it to PNG
+  (`art/window-view.png`), and put it on a camera-facing plane as pure emission
+  (`backing()`), sized so the opening frames the whole picture. 3D houses and trees
+  behind a window read as "just a lighter wall" or another room.
 - Blender gotchas: a cylinder used as a floor drum needs `end_fill_type='NOTHING'` or its
   cap fills the frame; the AgX transform washes out blues, so planets need deep base
   colours; parent multi-part props to an empty and rotate the empty.

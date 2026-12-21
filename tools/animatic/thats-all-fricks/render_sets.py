@@ -22,7 +22,7 @@ def reset():
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
-    sc.cycles.samples = 48
+    sc.cycles.samples = int(os.environ.get('SAMPLES', 48))
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 6
     sc.render.resolution_x, sc.render.resolution_y = W, H
@@ -101,6 +101,38 @@ def cut(o, cutter):
     md = o.modifiers.new('cut', 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.object = cutter; md.solver = 'EXACT'
     cutter.hide_render = True; cutter.hide_viewport = True
 
+def backing(x, y, z, w, h, img='window-view.png'):
+    # a flat painted backing: a plane facing the camera with an image as pure emission
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(x, y, z), rotation=(math.radians(90), 0, 0))
+    o = bpy.context.object; o.scale = (w, h, 1)
+    m = bpy.data.materials.new('backing'); m.use_nodes = True; nt = m.node_tree
+    nt.nodes.remove(nt.nodes['Principled BSDF'])
+    t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'art', img))
+    em = nt.nodes.new('ShaderNodeEmission'); em.inputs['Strength'].default_value = 1.6
+    nt.links.new(t.outputs['Color'], em.inputs['Color'])
+    nt.links.new(em.outputs['Emission'], nt.nodes['Material Output'].inputs['Surface'])
+    o.data.materials.append(m)
+    return o
+
+def frame(name, x, y, z, ow, oh, iw, ih, depth, m):
+    # a rectangle with a rectangular hole (outer ow x oh, inner iw x ih), extruded
+    # `depth` into the wall from y; faces the camera
+    import bmesh
+    bm = bmesh.new()
+    vs = []
+    for (w, h) in ((ow, oh), (iw, ih)):
+        vs.append([bm.verts.new((sx * w / 2, 0, sz * h / 2)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    o_, i_ = vs
+    for k in range(4):
+        bm.faces.new((o_[k], o_[(k + 1) % 4], i_[(k + 1) % 4], i_[k]))
+    geom = bmesh.ops.extrude_face_region(bm, geom=list(bm.faces))['geom']
+    bmesh.ops.translate(bm, vec=(0, depth, 0), verts=[g for g in geom if isinstance(g, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    o.location = (x, y, z); me.materials.append(m)
+    return o
+
 def area(loc, size, energy, color=(1, 0.86, 0.68), rot=(0, 0, 0), shape='RECTANGLE', sy=None):
     bpy.ops.object.light_add(type='AREA', location=loc, rotation=rot)
     l = bpy.context.object; l.data.energy = energy; l.data.color = color
@@ -133,14 +165,14 @@ def render(name):
 # The living room. x across (camera left -), y away from the camera, z up.
 # Back wall y = 5, side walls x = +-4.2, ceiling 2.75; the fourth wall at y = -7.
 XL, XR, YB, YF, ZC = -4.2, 4.2, 5.0, -7.0, 2.75
-DOOR_X, COUCH_X, HATCH_X = -3.3, 1.75, -1.85
+DOOR_X, COUCH_X, HATCH_X = -3.05, 1.75, -1.6
 # the stairs run along the back wall behind the sofa (owner: "usually in house sets
 # the stairs just run behind the sofa", 30-37 degrees, "stairs should go to right
 # side"): bottom step on the left in open floor, up to the right into a stairwell
 # in the ceiling, at 35 degrees. The couch sits right and forward of the bottom
 # step so there is a clear walkway to it ("barely any room to walk up the stairs").
 STAIR_ANGLE = math.radians(35)
-STAIR_XB = -0.75                                # the bottom step (left)
+STAIR_XB = -0.4                                # the bottom step (left)
 STAIR_XT = STAIR_XB + ZC / math.tan(STAIR_ANGLE)   # where the flight meets the ceiling
 STAIR_W = 1.0                                   # depth from the back wall
 
@@ -187,24 +219,31 @@ def living(wreck=False):
     curt = mat('curtain', (0.7, 0.2, 0.22), 0.9)
     for k in (-1, 1): box(f'curt{k}', (XL + 0.12, 1.6 + k * 0.92, 1.45), (0.08, 0.4, 2.0), curt, 0.03)
     box('valance', (XL + 0.14, 1.6, 2.35), (0.1, 2.3, 0.3), curt, 0.03)
-    # kitchen hatch: an opening in the back wall onto a lit kitchen
-    hc = box('hatchcut', (HATCH_X, YB + 0.1, 1.45), (1.4, 0.5, 0.9), trim, 0)
+    # front window: a real opening in the back wall onto the street (owner: "its just
+    # a lighter wall lol, please make it go outside"). Trimmed jambs show the wall's
+    # depth; outside are a lawn, a picket fence, a tree and the neighbour's house
+    # under an open sky, lit by their own daylight. Doug's wagon comes in this way.
+    hc = box('hatchcut', (HATCH_X, YB + 0.1, 1.5), (1.3, 0.5, 1.0), trim, 0)
     cut(back, hc)
     if not wreck:
-        box('hatchsill', (HATCH_X, YB - 0.05, 0.98), (1.55, 0.35, 0.06), mat('formica', (0.85, 0.82, 0.7), 0.3))
-        box('hatchtop', (HATCH_X, YB - 0.04, 1.92), (1.55, 0.08, 0.06), trim)
-    tile = tex_mat('tile', 'planks', (0.86, 0.9, 0.82), (0.82, 0.86, 0.78), 6.0, 0.25, bw=0.5, rh=0.5)
-    box('kback', (HATCH_X, YB + 2.0, 1.4), (3.0, 0.1, 2.8), tile, 0)
-    box('kl', (HATCH_X - 1.5, YB + 1.1, 1.4), (0.1, 1.9, 2.8), tile, 0)
-    box('kr', (HATCH_X + 1.5, YB + 1.1, 1.4), (0.1, 1.9, 2.8), tile, 0)
-    box('kceil', (HATCH_X, YB + 1.1, 2.8), (3.0, 1.9, 0.1), ceil, 0)
-    box('kfloor', (HATCH_X, YB + 1.1, -0.05), (3.0, 1.9, 0.1), tile, 0)
-    cab = mat('cabinet', (0.62, 0.44, 0.26), 0.5)
-    for k in range(3):
-        box(f'uc{k}', (HATCH_X - 0.8 + k * 0.8, YB + 1.75, 2.1), (0.74, 0.4, 0.7), cab)
-    box('counter', (HATCH_X, YB + 1.65, 0.95), (2.9, 0.6, 0.06), mat('formica2', (0.85, 0.82, 0.7), 0.3))
-    box('fridge', (HATCH_X + 1.1, YB + 1.55, 0.95), (0.75, 0.7, 1.9), mat('fridge', (0.9, 0.88, 0.8), 0.25))
-    area((HATCH_X, YB + 1.1, 2.7), 1.2, 140, (1, 0.93, 0.8), sy=0.8)
+        # the window: frames made the simple way (owner: "you just make a frame and
+        # extrude") - a rectangle with a rectangular hole, extruded into one solid
+        W2, Z0, Z1, CW = 0.65, 1.0, 2.0, 0.12
+        frame('hliner', HATCH_X, YB - 0.03, (Z0 + Z1) / 2, 2 * W2, Z1 - Z0, 2 * W2 - 0.1, Z1 - Z0 - 0.1, 0.27, trim)
+        frame('hcasing', HATCH_X, YB - 0.04, (Z0 + Z1) / 2, 2 * W2 + 2 * CW, Z1 - Z0 + 2 * CW, 2 * W2, Z1 - Z0, 0.03, trim)
+        frame('hsash', HATCH_X, YB + 0.1, (Z0 + Z1) / 2, 2 * W2 - 0.1, Z1 - Z0 - 0.1, 2 * W2 - 0.18, Z1 - Z0 - 0.18, 0.04, trim)
+        box('hmeet', (HATCH_X, YB + 0.12, (Z0 + Z1) / 2), (2 * W2 - 0.19, 0.03, 0.04), trim, 0)
+        box('hatchsill', (HATCH_X, YB - 0.07, Z0 - CW - 0.02), (2 * W2 + 2 * CW + 0.1, 0.12, 0.04), trim, 0.004)
+        for k in (-1, 1):
+            box(f'hcurt{k}', (HATCH_X + k * (W2 + CW + 0.12), YB - 0.12, 1.5), (0.2, 0.06, 1.15), mat('curtain2', (0.7, 0.2, 0.22), 0.9), 0.02)
+        box('hval', (HATCH_X, YB - 0.14, Z1 + CW + 0.14), (2 * W2 + 2 * CW + 0.5, 0.1, 0.2), mat('curtain3', (0.7, 0.2, 0.22), 0.9), 0.02)
+    # outside: ONE flat backdrop card painted from art/window-view.svg (owner: "just
+    # make a simple svg", "render it to texture and use that"), glowing on its own
+    # so it stays flat and bright like a sitcom set's painted backing
+    # sized so the window frames the whole picture (clouds, trees, rooftops); the
+    # wreck's bigger hole gets a bigger card
+    if wreck: backing(HATCH_X - 0.6, YB + 3, 1.2, 7.4, 3.7)
+    else: backing(HATCH_X - 0.75, YB + 3, 1.54, 3.9, 1.95)
     # the stairs: a closed flight against the back wall (wainscot underneath),
     # white treads, a banister with balusters on the room side, a newel at the bottom
     wood = mat('stairwood', (0.4, 0.22, 0.11), 0.4)
@@ -212,7 +251,7 @@ def living(wreck=False):
     for k in range(n):
         x = STAIR_XB + (k + 0.5) * run; top = (k + 1) * rise
         box(f'step{k}', (x, yc, top / 2), (run + 0.01, STAIR_W, top), wains, 0)
-        box(f'tread{k}', (x, yc - 0.03, top + 0.012), (run + 0.05, STAIR_W + 0.06, 0.03), trim, 0.005)
+        box(f'tread{k}', (x, yc, top + 0.012), (run + 0.03, STAIR_W, 0.03), trim, 0.005)
     ln = math.hypot(STAIR_XB - STAIR_XT, ZC)
     box('stringer', ((STAIR_XB + STAIR_XT) / 2, YB - STAIR_W - 0.02, ZC / 2 - 0.12), (ln + 0.2, 0.05, 0.28), trim, 0.005, rot=(0, -STAIR_ANGLE, 0))
     rail_h = 0.95; ry = YB - STAIR_W + 0.04
@@ -237,26 +276,26 @@ def living(wreck=False):
         couch.append(box(f'cs{k}', (COUCH_X - 0.68 + k * 0.68, cy - 0.06, 0.5), (0.66, 0.78, 0.17), cush, 0.06))
         couch.append(box(f'cb{k}', (COUCH_X - 0.68 + k * 0.68, cy + 0.2, 0.82), (0.64, 0.17, 0.52), cush, 0.07))
     # over the couch: a framed seascape; side table with a lamp; a floor lamp
-    box('frame', (COUCH_X + 0.3, YB - STAIR_W - 0.03, 1.55), (1.0, 0.04, 0.7), mat('gilt', (0.7, 0.52, 0.22), 0.35, 0.8))
+    box('frame', (COUCH_X + 1.1, YB - STAIR_W - 0.08, 1.3), (0.8, 0.04, 0.52), mat('gilt', (0.7, 0.52, 0.22), 0.35, 0.8))
     sea = tex_mat('sea', 'stripes', (0.2, 0.42, 0.6), (0.75, 0.82, 0.88), 2.0, 0.6, axis='Z')
-    box('painting', (COUCH_X + 0.3, YB - STAIR_W - 0.055, 1.55), (0.88, 0.02, 0.58), sea, 0)
+    box('painting', (COUCH_X + 1.1, YB - STAIR_W - 0.105, 1.3), (0.7, 0.02, 0.42), sea, 0)
     shade = mat('shade', (0.95, 0.88, 0.7), 0.8, emit=(1, 0.8, 0.5), strength=3.0)
     tbl = mat('endtable', (0.36, 0.2, 0.1), 0.4)
-    box('endtable', (COUCH_X + 1.6, cy, 0.3), (0.55, 0.55, 0.6), tbl)
-    cyl('tlbase', (COUCH_X + 1.6, cy, 0.78), 0.1, 0.35, mat('ceramic', (0.3, 0.45, 0.42), 0.3), verts=24)
-    tlshade = cyl('tlshade', (COUCH_X + 1.6, cy, 1.07), 0.2, 0.28, shade, verts=24)
-    point((COUCH_X + 1.6, cy, 1.05), 60)
-    flamp = [cyl('flpole', (COUCH_X + 2.3, cy, 0.8), 0.02, 1.6, mat('chrome', (0.8, 0.8, 0.8), 0.2, 1.0)),
-             cyl('flbase', (COUCH_X + 2.3, cy, 0.02), 0.18, 0.04, mat('chrome2', (0.7, 0.7, 0.7), 0.3, 1.0)),
-             cyl('flshade', (COUCH_X + 2.3, cy, 1.65), 0.24, 0.3, shade, verts=24)]
-    fl_light = point((COUCH_X + 2.3, cy, 1.6), 70)
+    box('endtable', (COUCH_X + 1.55, cy, 0.3), (0.55, 0.55, 0.6), tbl)
+    cyl('tlbase', (COUCH_X + 1.55, cy, 0.78), 0.1, 0.35, mat('ceramic', (0.3, 0.45, 0.42), 0.3), verts=24)
+    tlshade = cyl('tlshade', (COUCH_X + 1.55, cy, 1.07), 0.2, 0.28, shade, verts=24)
+    point((COUCH_X + 1.55, cy, 1.05), 60)
+    flamp = [cyl('flpole', (COUCH_X + 2.15, cy, 0.8), 0.02, 1.6, mat('chrome', (0.8, 0.8, 0.8), 0.2, 1.0)),
+             cyl('flbase', (COUCH_X + 2.15, cy, 0.02), 0.18, 0.04, mat('chrome2', (0.7, 0.7, 0.7), 0.3, 1.0)),
+             cyl('flshade', (COUCH_X + 2.15, cy, 1.65), 0.24, 0.3, shade, verts=24)]
+    fl_light = point((COUCH_X + 2.15, cy, 1.6), 70)
     # rug, a plant by the door, a coat hook
     rug = tex_mat('rug', 'stripes', (0.18, 0.22, 0.4), (0.62, 0.45, 0.22), 3.0, 0.95, axis='Y', profile='SAW')
     box('rug', (COUCH_X - 0.4, 1.4, 0.005), (4.2, 2.4, 0.01), rug, 0)
-    cyl('pot', (DOOR_X - 0.75, YB - 0.4, 0.2), 0.17, 0.4, mat('pot', (0.6, 0.3, 0.18), 0.6))
+    cyl('pot', (DOOR_X - 0.85, YB - 0.4, 0.2), 0.17, 0.4, mat('pot', (0.6, 0.3, 0.18), 0.6))
     for k in range(7):
-        ball(f'leaf{k}', (DOOR_X - 0.75 + random.uniform(-0.2, 0.2), YB - 0.4 + random.uniform(-0.15, 0.15), 0.6 + random.uniform(0, 0.55)),
-             0.16, mat(f'leaf{k}', (0.12, 0.34 + random.uniform(-0.05, 0.08), 0.12), 0.6), (1, 1, 1.6))
+        ball(f'leaf{k}', (DOOR_X - 0.85 + random.uniform(-0.1, 0.1), YB - 0.4 + random.uniform(-0.15, 0.15), 0.6 + random.uniform(0, 0.55)),
+             0.14, mat(f'leaf{k}', (0.12, 0.34 + random.uniform(-0.05, 0.08), 0.12), 0.6), (1, 1, 1.6))
     # ceiling lights: two flush domes, and soft light from the room behind the camera
     glow = mat('dome', (1, 0.95, 0.85), 0.5, emit=(1, 0.9, 0.75), strength=6)
     for x in (-1.7, 1.7):
@@ -276,7 +315,6 @@ def living(wreck=False):
         holes.append(box('holecore', (hx, YB + 0.1, 0.8), (hw, 0.8, 1.75), trim, 0))
         for h in holes: cut(back, h)
         # outside: the front yard in daylight
-        box('yard', (hx, YB + 3, 1.0), (8, 0.1, 6), mat('yard', (0.4, 0.6, 0.3), emit=(0.6, 0.8, 0.55), strength=1.4), 0)
         area((hx, YB + 1.2, 1.2), 2.0, 260, (0.85, 0.92, 1.0), rot=(math.radians(-90), 0, 0))
         # the wagon: body, hood, windscreen, wood-panel flanks, headlights still on
         car = mat('carpaint', (0.55, 0.62, 0.66), 0.3, 0.4)
@@ -324,14 +362,17 @@ def living(wreck=False):
         vol.inputs['Density'].default_value = 0.07
         nt.links.new(vol.outputs['Volume'], nt.nodes['Material Output'].inputs['Volume']); dust.data.materials.append(dm)
         # the couch flipped onto its back, shoved right; the floor lamp knocked down; painting crooked
-        piv = Vector((COUCH_X + 0.9, cy + 0.55, 0))
+        # The pieces' geometry is baked in world space, so move them by matrix.
+        from mathutils import Matrix
+        # knocked up onto its end, leaning: tipped about the right arm's bottom edge so
+        # the cushions still face the camera (on its back it showed only its underside)
+        src = Matrix.Translation((-(COUCH_X + 1.27), -cy, 0))
+        dst = Matrix.Translation((COUCH_X + 0.1, cy - 0.25, 0))
+        M = dst @ Matrix.Rotation(math.radians(-10), 4, 'Z') @ Matrix.Rotation(math.radians(78), 4, 'Y') @ src
         for p in couch:
-            v = p.location - Vector((COUCH_X, cy, 0))
-            # tip it back 90 degrees about the back edge: up becomes away from the camera
-            p.location = piv + Vector((v.x, v.z, 0.55 - v.y))
-            p.rotation_euler = (math.radians(90), 0, math.radians(8))
+            p.matrix_world = M @ p.matrix_world
         for p in flamp:
-            v = p.location - Vector((COUCH_X + 2.3, cy, 0))
+            v = p.location - Vector((COUCH_X + 2.15, cy, 0))
             p.location = Vector((COUCH_X - 1.35 + v.z * 0.95, cy - 0.3 - v.z * 0.3, 0.2))
             p.rotation_euler = (0, math.radians(90), math.radians(18))
         fl_light.location = (COUCH_X - 1.35 + 1.6 * 0.95, cy - 0.3 - 1.6 * 0.3, 0.25)

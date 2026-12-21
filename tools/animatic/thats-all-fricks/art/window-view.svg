@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="1600" height="800">
+  <!-- the view out of the Fricks' front window: flat sitcom backdrop -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f8fe0"/>
+      <stop offset="1" stop-color="#9fd0f5"/>
+    </linearGradient>
+    <g id="cloud" fill="#ffffff">
+      <ellipse cx="0" cy="0" rx="62" ry="22"/>
+      <circle cx="-26" cy="-14" r="24"/>
+      <circle cx="10" cy="-24" r="30"/>
+      <circle cx="40" cy="-8" r="20"/>
+    </g>
+  </defs>
+  <rect width="800" height="400" fill="url(#sky)"/>
+  <use href="#cloud" transform="translate(150 95)"/>
+  <use href="#cloud" transform="translate(470 70) scale(1.3)"/>
+  <use href="#cloud" transform="translate(690 140) scale(0.8)"/>
+  <use href="#cloud" transform="translate(330 180) scale(0.6)"/>
+  <!-- distant tree line -->
+  <path d="M0 300 Q40 250 90 285 Q130 230 190 275 Q240 245 300 290 L300 400 L0 400Z" fill="#4f9a4a"/>
+  <path d="M520 290 Q580 235 640 275 Q690 240 740 280 Q780 255 800 270 L800 400 L520 400Z" fill="#4f9a4a"/>
+  <!-- rooftops across the street -->
+  <path d="M290 300 L350 262 L410 300Z" fill="#9b4a3c"/>
+  <rect x="300" y="300" width="100" height="60" fill="#e8dcc4"/>
+  <path d="M410 305 L460 275 L510 305Z" fill="#5b6f8a"/>
+  <rect x="418" y="305" width="84" height="55" fill="#f1e6cf"/>
+  <!-- hedge -->
+  <path d="M0 345 Q25 325 50 345 Q75 325 100 345 Q125 325 150 345 Q175 325 200 345 Q225 325 250 345 Q275 325 300 345 Q325 325 350 345 Q375 325 400 345 Q425 325 450 345 Q475 325 500 345 Q525 325 550 345 Q575 325 600 345 Q625 325 650 345 Q675 325 700 345 Q725 325 750 345 Q775 325 800 345 L800 400 L0 400Z" fill="#2f6d2c"/>
+</svg>

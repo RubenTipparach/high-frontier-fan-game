@@ -330,7 +330,7 @@ const PANELS = {
     const kf = scared ? 'surprised' : 'neutral';
     const g = person('GARY', t, { x: X.GARY + (after ? 14 : 0), d: D.GARY + (after ? 0.4 : 0), face: kf, rot: after ? G.shrug : { head: -8 * turn } });
     const l = person('LINDA', t, { x: 178, d: 1.8, face: kf, rot: after ? { upperL: -60, foreL: -80, upperR: 60, foreR: 80 } : { head: -8 * turn, ...G.cross } });
-    const ky = after ? person('KYLE', t, { x: 236, d: 2.4, face: 'surprised', rot: G.cheer }) : couchKyle(t, { face: kf });
+    const ky = after ? person('KYLE', t, { x: 268, d: 1.9, face: 'surprised', rot: G.cheer }) : couchKyle(t, { face: kf });
     let svg = ky.svg + shadowOf(g, D.GARY) + g.svg + shadowOf(l, 1.8) + l.svg;
     if (after && t > hey.t - 1.0) {
       const k = ease((t - (hey.t - 1.0)) / 0.8), d = 2.4;
