@@ -103,6 +103,12 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 | 1 | `return-to-office/` | Duke (Botany Bay Convicts), Anselm (Vatican Observers) | Return-to-office email at Neptune. 1:16. |
 | 2 | (dropped) | Vee, Malcolm | Livestreamed Secret Santa. Owner 2026-12-21: "secret santa sucks". Removed from the branch (it is in git history); only its curved station sets survive as `station/curved_room_sets.py`. |
 | - | `thats-all-fricks/` | Gary, Linda, Kyle, Doug (original, not High Frontier) | 90s sitcom parody; the laugh track is the villain. every reaction and effect is a real CC0 recording (`art/sfx/`); no on-screen sign. About 1:34. |
+- **Good Cop, Sad Cop** (`tools/animatic/good-cop-sad-cop/`, storyboard 2026-12-21, waiting for the
+  owner): a cop who overshares to suspects. Sets are flat SVG inside `anim.js` (owner: "no 3d renders
+  yet"); a Blender plate can replace one set function at a time once the shots are approved.
+  `voices.py` mixes lines with named CUEs, so a sound and its picture share one time. The score is
+  Strudel through LMMS (skill `music-authoring`), placed by `mix.py`. Storyboards can carry a playable
+  track (`audio` in storyboard.json). Real CC0 effects still to fetch.
 
 ## Rules the owner set (do not relearn them)
 

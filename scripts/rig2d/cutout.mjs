@@ -154,14 +154,18 @@ export const DEFAULT_LOOK = {
 export const OPTIONS = {
   body: ['female', 'male', 'robot'],
   style: ['slim', 'classic', 'chunky'],
-  hairStyle: ['tuft', 'bob', 'long', 'bun', 'ponytail', 'buzz', 'curly', 'bald'],
-  face: ['smile', 'grin', 'neutral', 'wink', 'frown', 'surprised', 'shout', 'smirk', 'sleepy'],
+  hairStyle: ['tuft', 'bob', 'long', 'bun', 'ponytail', 'buzz', 'curly', 'bald', 'receding', 'sidepart', 'topbun'],
+  face: ['smile', 'grin', 'neutral', 'wink', 'frown', 'surprised', 'shout', 'smirk', 'sleepy', 'sad', 'cry', 'hopeful', 'deadpan'],
   beard: ['', 'short', 'full'],
   mouth: ['', 'AI', 'E', 'O', 'U', 'MBP', 'FV', 'L', 'etc'],   // lip-sync swaps (eyes / brows untouched)
-  top: ['tee', 'polo', 'longsleeve', 'jacket', 'jumpsuit'],
+  top: ['tee', 'polo', 'longsleeve', 'jacket', 'jumpsuit', 'shirt', 'cardigan'],   // shirt: collared, with a tie (tieColor, tieLoose); cardigan: open over a blouse (collar)
   bottom: ['trousers', 'shorts', 'skirt'],
   vest: ['', 'plain', 'argyle'],          // a sweater vest over the top (vestColor)
-  hat: ['', 'capBack'],                   // a baseball cap worn backwards (hatColor)
+  hat: ['', 'capBack', 'police'],         // a baseball cap worn backwards, a peaked police cap (hatColor)
+  coat: ['', 'trench'],                   // a long open coat over the top (coatColor): sleeves, lapels, skirts to the knee
+  holster: [false, true],                 // shoulder-holster straps and a belt badge
+  glasses: ['', 'round'],                 // glassesColor
+  moustache: [false, true], stubble: [false, true], eyebags: [false, true],
   topPattern: ['', 'hibiscus'],
   flat: [false, true],                    // no shade crescents: flat colour only           // a print on the top (patternColor): a Hawaiian shirt
   hand: ['relaxed', 'open', 'wave', 'fist', 'point', 'peace', 'thumb', 'ok', 'hold', 'pinch', 'flat'],   // HAND_POSE_NAMES
@@ -190,7 +194,11 @@ function headParts(sk, look) {
     out.push({ d: blob([...outer, ...inner]), fill: hair, shade: true });
     out.push({ d: ell(0, cy + 0.26, 0.1, 0.05), fill: shade(skin, 0.8) });
   }
+  const Yh = (v) => cy + v;
+  if (look.stubble) out.push({ d: blob([[-0.375, Yh(0.1)], [-0.2, Yh(0.15)], [0, Yh(0.13)], [0.2, Yh(0.15)], [0.375, Yh(0.1)], [0.35, Yh(0.24)], [0.24, Yh(0.4)], [0, Yh(0.47)], [-0.24, Yh(0.4)], [-0.35, Yh(0.24)]]), fill: '#3a3a44', opacity: 0.13, clip: face });
   out.push(...faceShapes(look.face, cy, skin, look.blush, look.mouth));
+  if (look.eyebags) out.push(...[-1, 1].map((k) => ({ d: `M${f2(k * 0.21)},${f2(Yh(0.09))}Q${f2(k * 0.15)},${f2(Yh(0.125))} ${f2(k * 0.09)},${f2(Yh(0.09))}`, stroke: shade(skin, 0.76), width: 0.022 })));
+  if (look.moustache) out.push({ d: `M0,${f2(Yh(0.155))}C0.07,${f2(Yh(0.13))} 0.17,${f2(Yh(0.17))} 0.19,${f2(Yh(0.29))}C0.12,${f2(Yh(0.235))} 0.05,${f2(Yh(0.225))} 0,${f2(Yh(0.225))}C-0.05,${f2(Yh(0.225))} -0.12,${f2(Yh(0.235))} -0.19,${f2(Yh(0.29))}C-0.17,${f2(Yh(0.17))} -0.07,${f2(Yh(0.13))} 0,${f2(Yh(0.155))}Z`, fill: look.moustacheColor || hair });
   if (H.front) out.push({ d: H.front, fill: hair, shade: true });
   if (H.extra) out.push(...H.extra.map((d) => ({ d, fill: shade(hair, 0.82) })));
   if (look.hat === 'capBack') {
@@ -202,6 +210,19 @@ function headParts(sk, look) {
     out.push({ d: blob([[-0.14, Y(-0.215)], [-0.11, Y(-0.33)], [0, Y(-0.37)], [0.11, Y(-0.33)], [0.14, Y(-0.215)]]), fill: hair });
     out.push({ d: `M-0.13,${f2(Y(-0.3))}L0.13,${f2(Y(-0.3))}`, stroke: shade(hc, 0.7), width: 0.03 });
     out.push({ d: ell(0, top - 0.08, 0.04, 0.025), fill: shade(hc, 0.7) });
+  }
+  if (look.glasses) {
+    const gc = look.glassesColor || '#2a2a30', ring = (x) => ell(x, Yh(0.025), 0.115, 0.105);
+    out.push({ d: ring(-0.155) + ring(0.155), fill: '#dfeefa', opacity: 0.22 });
+    out.push({ d: `${ring(-0.155)}${ring(0.155)}M-0.04,${f2(Yh(0.01))}Q0,${f2(Yh(-0.015))} 0.04,${f2(Yh(0.01))}M-0.27,${f2(Yh(0.0))}L-0.38,${f2(Yh(-0.02))}M0.27,${f2(Yh(0.0))}L0.38,${f2(Yh(-0.02))}`, stroke: gc, width: 0.03 });
+  }
+  if (look.hat === 'police') {
+    // a peaked cap, front on: the wide soft crown, the band, the badge, the shiny peak
+    const hc = look.hatColor || '#1e2c4a', top = cy - 0.5;
+    out.push({ d: blob([[0, top - 0.24], [0.34, top - 0.2], [0.56, top - 0.06], [0.52, top + 0.05], [0.4, top + 0.13], [0, top + 0.15], [-0.4, top + 0.13], [-0.52, top + 0.05], [-0.56, top - 0.06], [-0.34, top - 0.2]]), fill: hc });
+    out.push({ d: `M-0.41,${f2(top + 0.09)}Q0,${f2(top + 0.05)} 0.41,${f2(top + 0.09)}L0.42,${f2(top + 0.22)}Q0,${f2(top + 0.17)} -0.42,${f2(top + 0.22)}Z`, fill: shade(hc, 0.62) });
+    out.push({ d: `M-0.4,${f2(top + 0.2)}Q0,${f2(top + 0.14)} 0.4,${f2(top + 0.2)}Q0.3,${f2(top + 0.36)} 0,${f2(top + 0.37)}Q-0.3,${f2(top + 0.36)} -0.4,${f2(top + 0.2)}Z`, fill: '#12151d' });
+    out.push({ d: `M0,${f2(top - 0.15)}L0.09,${f2(top - 0.1)}L0.07,${f2(top + 0.03)}L0,${f2(top + 0.09)}L-0.07,${f2(top + 0.03)}L-0.09,${f2(top - 0.1)}Z`, fill: '#d9b85a' });
   }
   return { back, front: out };
 }
@@ -240,8 +261,11 @@ function faceShapes(expr, cy, skin, blush, mouthSwap) {
     if (kind === 'wink') return [{ d: dot(-0.15), fill: ink }, stroke(`M0.2,${f2(y + 0.01)}Q0.15,${f2(y - 0.04)} 0.1,${f2(y + 0.01)}`)];
     if (kind === 'wide') return [{ d: ell(-0.15, y, 0.05, 0.06), fill: ink }, { d: ell(0.15, y, 0.05, 0.06), fill: ink }];
     if (kind === 'sleepy') return [{ d: `M-0.2,${f2(y)}A0.05,0.05 0 0 0 -0.1,${f2(y)}Z`, fill: ink }, { d: `M0.1,${f2(y)}A0.05,0.05 0 0 0 0.2,${f2(y)}Z`, fill: ink }];
+    // half-shut: a straight heavy lid over the dot (deadpan)
+    if (kind === 'half') return [...[-0.15, 0.15].flatMap((x) => [{ d: `M${f2(x - 0.042)},${f2(y)}A0.042,0.048 0 0 0 ${f2(x + 0.042)},${f2(y)}Z`, fill: ink }, stroke(`M${f2(x - 0.065)},${f2(y - 0.004)}L${f2(x + 0.065)},${f2(y - 0.004)}`, 0.026)])];
     return [{ d: dot(-0.15), fill: ink }, { d: dot(0.15), fill: ink }];
   };
+  const tears = () => [-1, 1].map((k) => ({ d: `M${f2(k * 0.15 - 0.03)},${f2(y + 0.06)}L${f2(k * 0.15 + 0.03)},${f2(y + 0.06)}L${f2(k * 0.18 + 0.032)},${f2(y + 0.32)}A0.032,0.032 0 0 1 ${f2(k * 0.18 - 0.032)},${f2(y + 0.32)}Z`, fill: '#8fd0f2', opacity: 0.9 }));
   const E = {
     smile: () => [...eyes(), ...brow(), stroke(`M-0.08,${f2(my - 0.01)}Q0,${f2(my + 0.06)} 0.08,${f2(my - 0.01)}`, 0.03, mouth)],
     grin: () => [...eyes('happy'), ...brow(-0.02), { d: `M-0.11,${f2(my - 0.03)}Q0,${f2(my - 0.01)} 0.11,${f2(my - 0.03)}Q0.07,${f2(my + 0.1)} 0,${f2(my + 0.1)}Q-0.07,${f2(my + 0.1)} -0.11,${f2(my - 0.03)}Z`, fill: mouth }, { d: `M-0.08,${f2(my - 0.02)}Q0,${f2(my)} 0.08,${f2(my - 0.02)}L0.07,${f2(my + 0.01)}Q0,${f2(my + 0.02)} -0.07,${f2(my + 0.01)}Z`, fill: '#fff' }],
@@ -253,6 +277,11 @@ function faceShapes(expr, cy, skin, blush, mouthSwap) {
     smirk: () => [...eyes(), ...brow(0, 0.02), stroke(`M-0.06,${f2(my + 0.01)}Q0.04,${f2(my + 0.02)} 0.09,${f2(my - 0.03)}`, 0.03, mouth)],
     sleepy: () => [...eyes('sleepy'), ...brow(0.02), stroke(`M-0.05,${f2(my)}Q0,${f2(my + 0.03)} 0.05,${f2(my)}`, 0.028, mouth)],
   };
+  // sad: the brows' inner ends lift. cry: the same with shut eyes, tears, a wobbling open mouth
+  E.sad = () => [...eyes(), ...brow(-0.02, 0.045), stroke(`M-0.07,${f2(my + 0.035)}Q0,${f2(my - 0.015)} 0.07,${f2(my + 0.035)}`, 0.03, mouth)];
+  E.cry = () => [...eyes('closed'), ...tears(), ...brow(-0.02, 0.06), { d: `M-0.11,${f2(my + 0.08)}Q-0.09,${f2(my - 0.03)} 0,${f2(my - 0.03)}Q0.09,${f2(my - 0.03)} 0.11,${f2(my + 0.08)}Q0.05,${f2(my + 0.05)} 0,${f2(my + 0.075)}Q-0.05,${f2(my + 0.05)} -0.11,${f2(my + 0.08)}Z`, fill: mouth }];
+  E.hopeful = () => [...eyes('wide'), ...brow(-0.05, 0.045), stroke(`M-0.08,${f2(my)}Q0,${f2(my + 0.06)} 0.08,${f2(my)}`, 0.03, mouth)];
+  E.deadpan = () => [...eyes('half'), ...brow(0.02, 0), stroke(`M-0.06,${f2(my)}L0.06,${f2(my)}`, 0.028, mouth)];
   const face = (E[expr] || E.smile)();
   // look.mouth: a mouth-only swap (lip sync). The expression keeps its own eyes
   // and brows; only the mouth pieces are replaced.
@@ -271,11 +300,15 @@ function hairShapes(style, cy, body) {
     case 'tuft': return { front: cap(-0.27, 0.42, -0.06, 0.04) + `M-0.36,${f2(top + 0.12)}C-0.36,${f2(top - 0.12)} -0.1,${f2(top - 0.2)} 0.08,${f2(top - 0.12)}C0.18,${f2(top - 0.26)} 0.34,${f2(top - 0.26)} 0.42,${f2(top - 0.2)}C0.34,${f2(top - 0.14)} 0.32,${f2(top - 0.08)} 0.36,${f2(top - 0.02)}C0.44,${f2(top - 0.02)} 0.48,${f2(top + 0.06)} 0.44,${f2(top + 0.16)}C0.36,${f2(top + 0.04)} 0.0,${f2(top + 0.0)} -0.36,${f2(top + 0.12)}Z` };
     case 'buzz': return { front: cap(-0.33, 0.405, -0.12, 0.0) };
     case 'bald': return {};
+    // receding: a high forehead, two bays at the temples, thick over the ears
+    case 'receding': return { front: `M-0.43,${f2(Y(0.06))}C-0.5,${f2(Y(-0.18))} -0.42,${f2(top - 0.0)} -0.2,${f2(top - 0.07)}C-0.05,${f2(top - 0.12)} 0.12,${f2(top - 0.11)} 0.24,${f2(top - 0.05)}C0.44,${f2(top + 0.04)} 0.5,${f2(Y(-0.18))} 0.43,${f2(Y(0.06))}L0.35,${f2(Y(-0.02))}C0.37,${f2(Y(-0.16))} 0.36,${f2(Y(-0.3))} 0.27,${f2(Y(-0.38))}C0.2,${f2(Y(-0.33))} 0.12,${f2(Y(-0.3))} 0.02,${f2(Y(-0.3))}C-0.1,${f2(Y(-0.3))} -0.2,${f2(Y(-0.34))} -0.27,${f2(Y(-0.4))}C-0.36,${f2(Y(-0.3))} -0.37,${f2(Y(-0.16))} -0.35,${f2(Y(-0.02))}Z` };
+    case 'sidepart': return { front: cap(-0.27, 0.42, -0.08, 0.05) + `M-0.4,${f2(Y(-0.2))}C-0.42,${f2(top - 0.1)} -0.1,${f2(top - 0.2)} 0.16,${f2(top - 0.13)}C0.36,${f2(top - 0.08)} 0.45,${f2(top + 0.06)} 0.42,${f2(Y(-0.2))}C0.3,${f2(Y(-0.36))} 0.1,${f2(Y(-0.3))} -0.18,${f2(Y(-0.4))}C-0.26,${f2(Y(-0.34))} -0.34,${f2(Y(-0.28))} -0.4,${f2(Y(-0.2))}Z` };
     case 'curly': {
       const cs = [[0, -0.6, 0.17], [0.2, -0.56, 0.16], [-0.2, -0.56, 0.16], [0.36, -0.42, 0.14], [-0.36, -0.42, 0.14], [0.44, -0.22, 0.12], [-0.44, -0.22, 0.12], [0.09, -0.38, 0.12], [-0.12, -0.36, 0.12], [0.27, -0.34, 0.1], [-0.28, -0.32, 0.1], [0.47, -0.03, 0.1], [-0.47, -0.03, 0.1]];
       return { front: cs.map(([x, y, r]) => ell(x, Y(y), r, r)).join('') };
     }
     case 'bun': return { front: cap(-0.27, 0.42, -0.05) + ell(0, top - 0.12, 0.17, 0.15) };
+    case 'topbun': return { front: cap(-0.27, 0.42, -0.05), extra: [ell(0, top - 0.13, 0.17, 0.15)] };   // the bun in the darker tone: joined to 'cap' as one path it cut a hole
     case 'ponytail': return { back: blob([[0.28, Y(-0.42)], [0.5, Y(-0.3)], [0.62, Y(0.0)], [0.62, Y(0.4)], [0.52, Y(0.72)], [0.46, Y(0.4)], [0.4, Y(0.05)], [0.3, Y(-0.2)]]), front: cap(-0.26, 0.43, 0.05) + ell(0.4, Y(-0.3), 0.07, 0.07) };
     case 'long': return {
       back: blob([[0, top - 0.06], [0.42, top + 0.12], [0.48, Y(0.1)], [0.5, Y(0.6)], [0.4, Y(0.8)], [0.2, Y(0.62)], [0.0, Y(0.55)], [-0.2, Y(0.62)], [-0.4, Y(0.8)], [-0.5, Y(0.6)], [-0.48, Y(0.1)], [-0.42, top + 0.12]]),
@@ -325,7 +358,7 @@ function flower(x, y, r, c) {
 }
 
 function clothes(look) {
-  const top = look.top, long = top === 'longsleeve' || top === 'jacket' || top === 'jumpsuit';
+  const top = look.top, long = !!look.coat || top === 'shirt' || top === 'cardigan' || top === 'longsleeve' || top === 'jacket' || top === 'jumpsuit';
   const pants = look.top === 'jumpsuit' ? look.topColor : look.bottomColor;
   return { long, pants, short: look.bottom === 'shorts', skirt: look.bottom === 'skirt' };
 }
@@ -336,6 +369,7 @@ export function buildParts(look) {
   const sk = skeletonFor(L), J = sk.J, R = sk.R, fem = sk.body === 'female', ST = sk.ST;
   if (sk.body === 'robot') return { sk, parts: robotParts(sk, L), look: L };
   const skin = L.skin, cloth = L.topColor, C = clothes(L);
+  const slv = L.coat ? (L.coatColor || '#8a7350') : cloth;   // the coat's sleeves cover the shirt's
   const parts = {};
   const H = headParts(sk, L);
   const hs = ST.head !== 1 ? [J.headBase, ST.head] : null;
@@ -343,7 +377,7 @@ export function buildParts(look) {
   parts.head = { bone: 'head', layer: 60, shapes: H.front, scaleAbout: hs };
   // under a V-neck vest the neck stops at the collar, so the V shows the shirt,
   // not skin (owner: "the area between neck and shoulder needs fixing")
-  parts.neck = { bone: 'neckB', layer: 40, shapes: [{ d: capsule([0, L.vest ? -1.7 : -1.55], J.headBase, 0.09, 0.09), fill: skin }, { d: `M-0.09,-1.92Q0,-1.84 0.09,-1.92L0.09,-1.8Q0,-1.74 -0.09,-1.8Z`, fill: shade(skin, 0.86) }] };
+  parts.neck = { bone: 'neckB', layer: 40, shapes: [{ d: capsule([0, L.vest || L.top === 'shirt' || L.top === 'cardigan' ? -1.7 : -1.55], J.headBase, 0.09, 0.09), fill: skin }, { d: `M-0.09,-1.92Q0,-1.84 0.09,-1.92L0.09,-1.8Q0,-1.74 -0.09,-1.8Z`, fill: shade(skin, 0.86) }] };
 
   // torso (shirt): shoulders round into the sleeve caps; hem tucks under the pelvis
   const sw = Math.abs(J.shL[0]), w = (fem ? 0.34 : 0.4) * ST.torso, hw = (fem ? 0.4 : 0.38) * ST.torso;
@@ -354,7 +388,30 @@ export function buildParts(look) {
   if (L.top === 'polo') ts.push({ d: `M-0.03,-1.76L-0.22,-1.79L-0.13,-1.6Z M0.03,-1.76L0.22,-1.79L0.13,-1.6Z`, fill: L.collar }, { d: `M0,-1.74L0,-1.5`, stroke: shade(cloth, 0.8), width: 0.02 });
   else if (L.top === 'jacket') ts.push({ d: `M-0.1,-1.76L0.1,-1.76L0.05,-0.1L-0.05,-0.1Z`, fill: L.collar }, { d: `M-0.1,-1.76L-0.22,-1.5L-0.05,-1.1Z M0.1,-1.76L0.22,-1.5L0.05,-1.1Z`, fill: shade(cloth, 0.78) });
   else if (L.top === 'jumpsuit') ts.push({ d: `M0,-1.7L0,-0.1`, stroke: shade(cloth, 0.75), width: 0.025 }, { d: ell(0.2, -1.32, 0.07, 0.05), fill: L.collar });
+  else if (L.top === 'shirt') {
+    // a collared shirt: button line, tie (loose: the knot hangs low, the blade sits off
+    // centre), then the collar wings on top of the tie
+    ts.push({ d: `M0,-1.7L0,-0.1`, stroke: shade(cloth, 0.86), width: 0.02 });
+    if (L.tieColor) {
+      const ky = L.tieLoose ? -1.5 : -1.68, off = L.tieLoose ? 0.05 : 0, tc = L.tieColor;
+      if (L.tieLoose) ts.push({ d: `M-0.12,-1.74L0,${ky}L0.12,-1.74`, stroke: shade(tc, 0.8), width: 0.05 }, { d: `M-0.1,-1.78L0,-1.56L0.1,-1.78Z`, fill: skin });
+      ts.push({ d: `M-0.05,${ky + 0.06}L0.05,${ky + 0.06}L${0.1 + off},-0.56L${off},-0.42L${-0.1 + off},-0.56Z`, fill: tc },
+        { d: `M-0.065,${ky - 0.06}L0.065,${ky - 0.06}L0.045,${ky + 0.07}L-0.045,${ky + 0.07}Z`, fill: shade(tc, 0.78) });
+    }
+    ts.push({ d: `M-0.1,-1.8L-0.19,-1.75L-0.13,-1.54L-0.01,-1.66Z M0.1,-1.8L0.19,-1.75L0.13,-1.54L0.01,-1.66Z`, fill: shade(cloth, 0.92) });
+  } else if (L.top === 'cardigan') {
+    // a cardigan buttoned low over a blouse: the V shows the blouse and its collar
+    ts.push({ d: `M-0.18,-1.77L0,-0.98L0.18,-1.77Z`, fill: L.collar }, { d: `M-0.03,-1.77L-0.2,-1.78L-0.12,-1.58Z M0.03,-1.77L0.2,-1.78L0.12,-1.58Z`, fill: shade(L.collar, 0.93) },
+      { d: `M-0.2,-1.75L0,-0.96L0,-0.1M0.2,-1.75L0,-0.96`, stroke: shade(cloth, 0.76), width: 0.05 });
+    for (const by of [-0.84, -0.6, -0.36]) ts.push({ d: ell(0, by, 0.028, 0.028), fill: L.collar });
+  }
   else ts.push({ d: `M-0.13,-1.77Q0,-1.6 0.13,-1.77`, stroke: shade(cloth, 0.82), width: 0.035 });
+  if (L.holster) {
+    const lc = '#5a3a22';
+    // both straps run from the shoulder all the way down to the belt; the holster hangs on one
+    ts.push({ d: [-1, 1].map((k) => `M${f2(k * (sw - 0.25))},-1.73C${f2(k * (sw - 0.2))},-1.2 ${f2(k * (sw - 0.2))},-0.7 ${f2(k * (sw - 0.27))},-0.04`).join(''), stroke: lc, width: 0.07 },
+      { d: `M${f2(sw - 0.29)},-1.08L${f2(sw - 0.12)},-1.1L${f2(sw - 0.14)},-0.7L${f2(sw - 0.26)},-0.72Z`, fill: shade(lc, 0.8) });
+  }
   if (L.topPattern === 'hibiscus') {
     // a Hawaiian shirt: flowers scattered over the front (inside the torso outline)
     const pc = L.patternColor || '#f2c94c';
@@ -396,6 +453,15 @@ export function buildParts(look) {
     // a ribbed V-neck band
     ts.push({ d: `M-0.11,-1.76L0,-1.32L0.11,-1.76`, stroke: shade(vc, 0.62), width: 0.06 });
   }
+  if (L.coat) {
+    // the open coat over the shirt: two fronts from the shoulder to the hip, wide
+    // lapels; the outer edge follows the torso outline so nothing shows beside it
+    const cc = slv, dk = shade(cc, 0.8);
+    for (const k of [1, -1]) {
+      ts.push({ d: blob([[0.1, -1.79], [sw - 0.1, -1.75], [sw + 0.03, -1.6], [sw + 0.0, -1.38], [sw - 0.03, -1.05], [w + 0.05, -0.55], [hw + 0.07, 0.0], [0.24, 0.0], [0.23, -0.6], [0.2, -1.15]].map(([x, y]) => [x * k, y])), fill: cc });
+      ts.push({ d: `M${0.09 * k},-1.83L${0.2 * k},-1.84L${0.36 * k},-1.46L${0.27 * k},-1.38L${0.32 * k},-1.3L${0.2 * k},-0.86Z`, fill: dk });
+    }
+  }
   parts.torso = { bone: 'spine', layer: 30, shapes: ts };
 
   // pelvis (trouser top / skirt): one piece over the thigh tops
@@ -405,9 +471,17 @@ export function buildParts(look) {
     : blob(sym([[0.2, -0.12], [pw - 0.03, -0.1], [pw, 0.15], [pw - 0.02, 0.4], [0.06, 0.42], [0.0, 0.3]]));
   parts.pelvis = { bone: 'root', layer: 25, shapes: [{ d: pelvisD, fill: C.pants, shade: true }, { d: `M${-pw + 0.02},-0.06L${pw - 0.02},-0.06`, stroke: shade(C.pants, 0.7), width: 0.04, seam: true }] };
 
+  if (L.holster) parts.pelvis.shapes.push({ d: `M${f2(-pw + 0.02)},-0.06L${f2(pw - 0.02)},-0.06`, stroke: '#2e2018', width: 0.09 }, { d: ell(-0.2, -0.02, 0.07, 0.085), fill: '#e0b84a' });
+  if (L.coat) {
+    // the coat's skirts: two panels from the hip to the knee, open down the front
+    const cc = slv, dk = shade(cc, 0.8);
+    for (const k of [1, -1]) parts['coat' + (k > 0 ? 'L' : 'R')] = { bone: 'root', layer: 26, shapes: [
+      { d: blob([[0.23, -0.2], [pw + 0.03, -0.2], [pw + 0.1, 0.3], [pw + 0.15, 0.95], [pw + 0.13, 1.28], [0.32, 1.32], [0.25, 0.9]].map(([x, y]) => [x * k, y])), fill: cc },
+      { d: `M${f2((pw - 0.06) * k)},0.12L${f2((pw - 0.02) * k)},0.36`, stroke: dk, width: 0.04 }] };
+  }
   for (const [s, k] of [['L', 1], ['R', -1]]) {
     // arms
-    const up = [{ d: capsule(J['sh' + s], J['el' + s], R.sh, R.el), fill: C.long ? cloth : skin, shade: true }];
+    const up = [{ d: capsule(J['sh' + s], J['el' + s], R.sh, R.el), fill: C.long ? slv : skin, shade: true }];
     if (!C.long) up.push({ d: sleeve(J['sh' + s], J['el' + s], R.sh, R.el, 0.48), fill: cloth, shade: true });
     if (!C.long && L.topPattern === 'hibiscus') { const m = add(J['sh' + s], mul(sub(J['el' + s], J['sh' + s]), 0.22)); up.push(...flower(m[0], m[1], 0.07, L.patternColor || '#f2c94c')); }
     parts['upper' + s] = { bone: 'upper' + s, layer: 50, side: s, shapes: up };
@@ -416,8 +490,9 @@ export function buildParts(look) {
     // are way too big" when the hand was scaled up to the forearm instead)
     const HS = L.flat ? ST.hand * 1.45 : ST.hand;   // flat: about half a head wrist to fingertip (guides: fingertips at mid-thigh)
     const RW = L.flat ? (HAND_WRIST * HU * HAND_SCALE * HS) / 2 : R.wr;
-    const fore = [{ d: capsule(J['el' + s], J['wr' + s], R.el, RW), fill: C.long ? cloth : skin, shade: true }];
-    if (C.long) fore.push({ d: `M${P(add(J['wr' + s], [-R.wr * 1.15, -0.08]))}L${P(add(J['wr' + s], [R.wr * 1.15, -0.08]))}`, stroke: shade(cloth, 0.78), width: 0.03, seam: true });
+    const fore = [{ d: capsule(J['el' + s], J['wr' + s], R.el, RW), fill: C.long ? slv : skin, shade: true }];
+    if (C.long) fore.push({ d: `M${P(add(J['wr' + s], [-R.wr * 1.15, -0.08]))}L${P(add(J['wr' + s], [R.wr * 1.15, -0.08]))}`, stroke: shade(slv, 0.78), width: 0.03, seam: true });
+    if (L.coat || L.cuff) fore.push({ d: `M${P(add(J['wr' + s], [-RW * 0.8, -0.05]))}L${P(add(J['wr' + s], [RW * 0.8, -0.05]))}`, stroke: shade(slv, 0.76), width: 0.05 });
     parts['fore' + s] = { bone: 'fore' + s, layer: 51, side: s, shapes: fore };
     const hands = handShapes(L.hands[s], skin);
     const hk = L.hands[s], hp = typeof hk === 'object' ? hk : HAND_POSES[hk];
@@ -479,7 +554,8 @@ function partSvg(part, name, uid, xf) {
 
 // drawCutout({ id, look, pose, explode }) -> svg string (a <g>).
 // explode > 0 pulls the parts apart (the kit's exploded view).
-export function drawCutout({ id = 'cut', look = {}, pose, explode = 0 }) {
+// only: a RegExp of part names to draw (split a figure round a prop: body, table, then the arms on it).
+export function drawCutout({ id = 'cut', look = {}, pose, explode = 0, only = null }) {
   const { sk, parts } = buildParts(look);
   // look.flat: one colour per material, no shade crescents, no seam lines (the stock kits' look)
   if (look.flat) for (const part of Object.values(parts)) part.shapes = part.shapes.filter((sh) => !sh.seam).map((sh) => (sh.shade ? { ...sh, shade: false } : sh));
@@ -488,6 +564,7 @@ export function drawCutout({ id = 'cut', look = {}, pose, explode = 0 }) {
   const behind = new Set(pose.armsBehind || []);
   const items = [];
   for (const [name, part] of Object.entries(parts)) {
+    if (only && !only.test(name)) continue;
     const bone = part.bone, rs = bone === 'root' ? sk.J.pelvis : sk.J[BONES[bone][0]];
     const ps = bone === 'root' ? joints.pelvis : joints[BONES[bone][0]];
     const ang = world[bone] || 0;

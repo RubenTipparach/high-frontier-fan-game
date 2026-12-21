@@ -1,0 +1,25 @@
+// @title Good Cop, Sad Cop: Police Work
+// @cycles 16
+// @reverb 0.35
+// @drumkit 40
+// @mix gm_acoustic_bass vol=130
+// @mix gm_vibraphone vol=44 pan=-25
+// @mix gm_epiano1 vol=42 pan=22
+// @mix drums vol=80
+// The procedural: a walking bass, brushes, a dry vibraphone question. No sax.
+// It stops dead whenever Ray overshares (mix.py cuts it on the cue).
+setcps(104/60/4)
+const bass = note(`<
+  [d2 f2 a2 ab2] [g2 f2 e2 eb2] [d2 a1 c2 cs2] [d2 e2 f2 a2]
+  [g2 bb2 a2 ab2] [g2 d2 f2 e2] [a1 b1 cs2 e2] [d2 c2 bb1 a1]
+>`).s("gm_acoustic_bass").gain("1 0.88 0.96 0.88")
+const vibes = note(`<
+  ~ [~ ~ [~ a4] c5] ~ [~ [e5 d5] ~ ~] ~ [~ ~ [~ bb4] d5] [~ [g5 e5] cs5 ~] ~
+>`).s("gm_vibraphone").gain(0.62)
+const keys = note(`<
+  [~ [~ [f3,c4,e4]] ~ ~] ~ [~ ~ [~ [f3,c4,e4]] ~] ~ [~ [~ [f3,bb3,d4]] ~ ~] ~ [~ ~ [~ [g3,cs4,bb4]] ~] ~
+>`).s("gm_epiano1").gain(0.55)
+const brush = stack(
+  s("rd [rd@2 rd] rd [rd@2 rd]").gain("0.46 [0.4 0.3] 0.46 [0.4 0.3]"),
+  s("~ ph ~ ph").gain(0.5), s("~ sd ~ sd").gain(0.26))
+arrange([16, stack(bass, vibes, keys, brush)])

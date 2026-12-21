@@ -1,0 +1,172 @@
+{
+ "title": "Good Cop, Sad Cop",
+ "episode": "An original short. A procedural cop drama, played completely straight.",
+ "logline": "Denise killed a man and would like to confess. Detective Ray Mullen would like to talk about his divorce. By the end of the session she is running it.",
+ "search": "Storyboard for a short animated cop-drama parody with paper cut-out puppets on flat drawn noir sets: one frame per panel on a timing strip with a playable voice and music track, plus shot, action, dialogue, sound and voice notes, cast cards and a sound palette. Laid out like a studio's storyboard sheet.",
+ "ready": "Timings come from the scratch voices, and every frame is drawn by the episode's own code. The sets are flat drawings for now: 3D sets wait until the shots are approved. Approve, or call out panel numbers.",
+ "audio": "track.mp3",
+ "audio_note": "Scratch voices and the score, on the board's timing. Sound effects are not in yet.",
+ "panels": {
+  "1": {
+   "kind": "est",
+   "shot": "EXT. Alley, night, rain. Wide, slow push. Then close-ups on Ray and on Okafor.",
+   "action": "Two detectives over a chalk outline, a squad car flashing behind them. Okafor reads from the notepad. Ray stares down at an outline and says it looks peaceful, then hears himself.",
+   "sound": "Rain, distant siren. Upright bass and a far-off muted trumpet. The sax arrives with Ray's dad.",
+   "voice": "Okafor: flat, professional. Ray: gravel, sincere. \"Ray.\" is a warning."
+  },
+  "2": {
+   "kind": "ttl",
+   "shot": "Title card. Ray in the light of a venetian blind.",
+   "action": "GOOD COP lands, then SAD COP in blue. The tagline types on: You have the right to remain silent. He doesn't. One tear falls.",
+   "sound": "The theme: tenor sax over bass, brushes, vibraphone. Typewriter keys.",
+   "voice": "None."
+  },
+  "3": {
+   "kind": "dia",
+   "shot": "INT. Interrogation room 2. Wide, insert on the photo, close-up Denise, close-up Ray.",
+   "action": "Ray winds up and slaps down a photo like it is evidence. It is a man at a barbecue with Ray's moustache. Denise has never seen him.",
+   "sound": "Walking bass and brushes. The photo slap. The bass stops dead; sax alone.",
+   "voice": "Ray: hard cop, until the last line. Denise: a polite, honest no."
+  },
+  "4": {
+   "kind": "dia",
+   "shot": "Two-shot. As Ray sits, one long slow push on his face. Cut to Denise.",
+   "action": "She says \"Home. Alone.\" and he hears only the second word. He sits. The push never stops until the dog.",
+   "sound": "Bass until he sits, then nothing but sax. A chair scrape.",
+   "voice": "Ray: slower with every line. The dog line is the bottom."
+  },
+  "5": {
+   "kind": "dia",
+   "shot": "Behind the one-way glass, looking out at us, the interrogation reflected in it.",
+   "action": "The rookie is taking mental notes. Okafor drinks his coffee before answering.",
+   "sound": "Room tone, the sip. The bass stops for his line.",
+   "voice": "Rookie: hopeful. Okafor: has seen this before."
+  },
+  "6": {
+   "kind": "dia",
+   "shot": "Push in as Denise stands. Hard cut to Ray. Two-shot. Slow push on Ray.",
+   "action": "She confesses, hands up, louder each time. She swings an invisible wrench. He tops her every time without raising his voice.",
+   "sound": "Our own two-hit sting on \"I killed a man.\" Nothing on the wrench. Sax on \"silence.\"",
+   "voice": "Denise: finally shouting. Ray: barely audible."
+  },
+  "7": {
+   "kind": "dia",
+   "shot": "Two-shot, held. No cut.",
+   "action": "She asks for a lawyer. He nods: at last, someone who understands.",
+   "sound": "Bass stops on her line. A short sax sigh after his.",
+   "voice": "Ray: almost fond."
+  },
+  "8": {
+   "kind": "ins",
+   "shot": "Insert on the statement being written. Two-shot as it slides over. Push on Ray reading. Cut to Denise.",
+   "action": "She gives up and writes it all down. He reads every page, welling up, and it is not the murder that hurts.",
+   "sound": "Pen on paper, pages sliding. Bass while there is police work; sax when he reads.",
+   "voice": "Ray: genuinely wounded."
+  },
+  "9": {
+   "kind": "dia",
+   "shot": "Two-shot as the light swings from her to him. Close-up Ray. Denise under the clock. Two-shot.",
+   "action": "Denise turns the lamp on him herself. He breaks completely. She takes notes, checks the clock (3:00, fifty minutes since 2:10) and wraps up.",
+   "sound": "Lamp creak and click, then silence. The sax does the sobbing. Clock tick.",
+   "voice": "Denise: a warm, trained voice we have not heard before."
+  },
+  "10": {
+   "kind": "dia",
+   "shot": "The door open, warm light. Three-shot, two-shot, then a slow push on Ray.",
+   "action": "Okafor leads Denise out in cuffs. Ray holds a tissue box and asks about next week. Life in prison sounds, to him, like commitment.",
+   "sound": "Handcuffs. The sax lament turns to a major key for the first time.",
+   "voice": "Okafor: tired kindness. Ray: hope."
+  },
+  "11": {
+   "kind": "btn",
+   "shot": "Wide as the door opens. Ray. Then a close-up on the new suspect.",
+   "action": "A huge, hard man walks in. Ray smiles and slides the tissue box across. The man takes one look and puts his hands up. Black: \"Carol kept the dog.\"",
+   "sound": "Door. Bass starts up. It stops. Sting. The last bars of the theme.",
+   "voice": "Suspect: instant."
+  }
+ },
+ "cast": [
+  {
+   "name": "Det. Ray Mullen",
+   "card": "Trench coat, loose tie, moustache, stubble, eye bags",
+   "notes": [
+    "The good cop and the sad cop. Never jokes, never notices.",
+    "Voice: low, slow, sincere."
+   ],
+   "frame": 199,
+   "crop": [
+    380,
+    40,
+    860,
+    640
+   ]
+  },
+  {
+   "name": "Denise",
+   "card": "Cardigan, round glasses, bun",
+   "notes": [
+    "Did it, and wants to say so. Turns out to be an excellent listener.",
+    "Voice: calm, exact."
+   ],
+   "frame": 1824,
+   "crop": [
+    400,
+    100,
+    880,
+    700
+   ]
+  },
+  {
+   "name": "Sgt. Okafor",
+   "card": "Shirt sleeves, shoulder harness, half-shut eyes",
+   "notes": [
+    "Ray's partner. Has heard about Carol.",
+    "Voice: flat."
+   ],
+   "frame": 257,
+   "crop": [
+    400,
+    120,
+    880,
+    720
+   ]
+  },
+  {
+   "name": "The rookie",
+   "card": "Uniform, peaked cap",
+   "notes": [
+    "First week. Still thinks there is a plan.",
+    "Voice: young, eager."
+   ],
+   "frame": 1145,
+   "crop": [
+    240,
+    220,
+    600,
+    670
+   ]
+  }
+ ],
+ "sound": [
+  [
+   "Police work",
+   "Walking bass, brushes and a dry vibraphone. It stops dead whenever Ray overshares."
+  ],
+  [
+   "Ray overshares",
+   "Tenor sax alone over one chord. One tune, sadder each time, major key only at the end."
+  ],
+  [
+   "The sting",
+   "Our own two hits, piano, bass and timpani."
+  ],
+  [
+   "Theme",
+   "A slow D minor noir tune built on the same three notes as Ray's sax."
+  ],
+  [
+   "Effects, to come",
+   "Rain, siren, photo slap, chair, sip, pen, paper, lamp, clock, cuffs, door, typewriter. All real CC0 recordings."
+  ]
+ ]
+}

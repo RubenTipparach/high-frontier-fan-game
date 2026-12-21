@@ -107,6 +107,19 @@ and asked that every character-design critique land in this skill.
   apart, shins angled back in to the feet (`reach` with the knee bending
   outward). Knees together or straight legs read as standing in front of the seat.
 
+### "Good Cop, Sad Cop" cast
+
+- New options: tops `shirt` (tieColor, tieLoose) and `cardigan`; `coat: 'trench'`; `holster`;
+  `glasses: 'round'`; `moustache`, `stubble`, `eyebags`; `hat: 'police'`; hair `receding`, `sidepart`,
+  `topbun`; faces `sad`, `cry`, `hopeful`, `deadpan`.
+- **A strap goes all the way down** (owner: "left harness thingy not going all the way down"): any
+  harness, brace or belt runs from one edge to another on BOTH sides, never stops mid-chest.
+- The neck sits under a shirt collar and tie, or it covers the knot.
+- `drawCutout({ only: /regex/ })` draws part of a figure: body, then the table, then the arms on it.
+- **Hands to the face, a mug, a held phone:** do not use `reach` with the wrist close to its own
+  shoulder, it throws the elbow out sideways. Set the angles: upper about 20 out, fore about 170 back
+  up, `len` upper 0.6 to 0.8 (the elbow comes toward us). Hang the prop off the wrist joint.
+
 ## Proportion guide (owner, 2026-12-21: "update the skill with this proportion guide to maintain consistency")
 
 The owner sent the classic 8-head figure guides (front and side views, adult

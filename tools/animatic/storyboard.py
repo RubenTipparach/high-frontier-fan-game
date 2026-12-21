@@ -52,8 +52,18 @@ cast = ''.join(f'''<div class="who"><img src="{img(os.path.join(keys_dir, f'{c["
   <div><h3>{e(c["name"])}</h3><p class="shot">{e(c["card"])}</p>{''.join(f'<p>{e(x)}</p>' for x in c["notes"])}</div></div>''' for c in B['cast'])
 sound = ''.join('<tr>' + ''.join(f'<td>{e(x)}</td>' for x in r) + '</tr>' for r in B['sound'])
 voices = len(set(l['who'] for l in S['lines']))
+SEARCH = "Storyboard for a short animated comedy with paper cut-out puppets over pre-rendered 3D sets: one rendered frame per panel on a timing strip, with shot, action, dialogue, sound and voice notes, cast cards and a sound palette. Laid out like a studio's storyboard sheet."
+# "audio": an mp3 in the episode folder, playable on the page; the strip lights the panel being heard
+audio = ''
+if B.get('audio'):
+    src = 'data:audio/mpeg;base64,' + base64.b64encode(open(os.path.join(ep, B['audio']), 'rb').read()).decode()
+    starts = json.dumps([[n, P[n]['start']] for n in sorted(P)])
+    audio = f'''<div class="listen"><audio id="track" controls preload="metadata" src="{src}"></audio><p>{e(B.get('audio_note', ''))}</p></div>
+<script>{{const a=document.getElementById('track'),st={starts},seg=[...document.querySelectorAll('.seg')];
+a.addEventListener('timeupdate',()=>{{let i=st.findLastIndex(x=>a.currentTime>=x[1]);seg.forEach((s,k)=>s.classList.toggle('on',!a.paused&&k===i));}});
+seg.forEach((s,k)=>s.addEventListener('click',()=>{{a.currentTime=st[k][1]}}));}}</script>'''
 page = f'''<title>{e(B["title"])} storyboard</title>
-<meta name="claude:search" content="Storyboard for a short animated comedy with paper cut-out puppets over pre-rendered 3D sets: one rendered frame per panel on a timing strip, with shot, action, dialogue, sound and voice notes, cast cards and a sound palette. Laid out like a studio's storyboard sheet.">
+<meta name="claude:search" content="{e(B.get("search", SEARCH))}">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
 <style>
@@ -83,6 +93,7 @@ h2{{font:700 26px/1.15 Inter,sans-serif;margin:0 0 14px}}
 .seg{{border-right:1.5px solid var(--ink);font:400 18px "Permanent Marker",cursive;color:#1f2023;display:flex;align-items:center;justify-content:center;text-decoration:none}}
 .seg:last-child{{border-right:0}}
 .seg:hover{{filter:brightness(.92)}}
+.seg.on{{box-shadow:inset 0 -8px 0 var(--red)}}.listen{{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:12px}}.listen audio{{flex:1 1 280px}}.listen p{{margin:0;font-size:14px;color:var(--soft)}}
 .ticks{{display:flex;justify-content:space-between;font:13px "Courier Prime",monospace;color:var(--soft);margin-top:6px}}
 .key{{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--soft);margin-top:8px}}
 .key i{{display:inline-block;width:12px;height:12px;border-radius:2px;border:1px solid #1f2023;margin-right:5px;vertical-align:-1px}}
@@ -120,12 +131,12 @@ td{{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertica
   <div class="facts"><div class="fact"><b>{fmt(END)}</b><span>runtime (voiced)</span></div><div class="fact"><b>{len(P)}</b><span>panels</span></div>
   <div class="fact"><b>{voices}</b><span>voices</span></div><div class="fact"><b>16:9 + 9:16</b><span>two cuts, 24 fps</span></div></div></div>
   <div class="strip"><div class="bar">{bar}</div><div class="ticks">{ticks}</div>
-  <div class="key"><span><i style="background:#cfe0f7"></i>Establishing</span><span><i style="background:#fff0a8"></i>Titles</span><span><i style="background:#fbe3c8"></i>Dialogue</span><span><i style="background:#e6e1f5"></i>Insert</span><span><i style="background:#f6c9cb"></i>Button</span></div></div>
+  <div class="key"><span><i style="background:#cfe0f7"></i>Establishing</span><span><i style="background:#fff0a8"></i>Titles</span><span><i style="background:#fbe3c8"></i>Dialogue</span><span><i style="background:#e6e1f5"></i>Insert</span><span><i style="background:#f6c9cb"></i>Button</span></div>{audio}</div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap"><div class="grid">{''.join(cards)}</div></div></section>
 <section class="band" style="padding-top:0"><div class="wrap"><h2>Cast and voices</h2><div class="cast">{cast}</div></div></section>
 <section class="band" style="padding-top:0"><div class="wrap"><h2>Sound palette</h2><div class="scroll"><table><tbody>{sound}</tbody></table></div></div></section>
-<section class="band" style="padding-top:0"><div class="wrap"><div class="ok"><b>Ready for animatic</b><br>Timings come from the scratch voices; the frames are the real render. Approve, or call out panel numbers.</div></div></section>
+<section class="band" style="padding-top:0"><div class="wrap"><div class="ok"><b>Ready for animatic</b><br>{e(B.get('ready', 'Timings come from the scratch voices; the frames are the real render. Approve, or call out panel numbers.'))}</div></div></section>
 '''
 open(out, 'w').write(page)
 print('storyboard', out, round(len(page) / 1024), 'KB')

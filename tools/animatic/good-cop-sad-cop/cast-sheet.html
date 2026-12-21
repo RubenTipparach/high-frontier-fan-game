@@ -1,0 +1,12 @@
+<!doctype html><html><body style="margin:0;background:#28323d"><svg id="s" viewBox="0 0 400 228" width="1600" height="912"></svg>
+<script type="module">
+import { drawCutout, restPose, POSES } from '/scripts/rig2d/cutout.mjs';
+import * as C from './cast.js';
+const L = [['RAY', 'Det. Ray Mullen', ['sad', 'cry', 'hopeful']], ['DENISE', 'Denise', ['neutral', 'deadpan', 'smile']], ['OKAFOR', 'Sgt. Okafor', ['deadpan', 'frown', 'surprised']], ['ROOKIE', 'The rookie', ['neutral', 'surprised', 'smile']], ['SUSPECT', 'Suspect no. 2', ['frown', 'surprised', 'sad']]]; let o = '';
+L.forEach(([k, name, faces], i) => { const x = 42 + i * 79;
+  o += `<rect x="${x - 37}" y="6" width="74" height="216" rx="3" fill="#dfe4e6"/>`;
+  o += drawCutout({ id: 'c' + i, look: { ...C[k], hands: { L: 'relaxed', R: 'relaxed' } }, pose: { ...restPose(x, 160, 20.5), rot: { upperL: -4, foreL: 9, upperR: 4, foreR: -9 } } });
+  faces.forEach((f, j) => { const cx = x - 24 + j * 24; o += `<clipPath id="q${i}${j}"><rect x="${cx - 11}" y="184" width="22" height="34" rx="2"/></clipPath><rect x="${cx - 11}" y="184" width="22" height="34" rx="2" fill="#b9c4ca"/><g clip-path="url(#q${i}${j})">` + drawCutout({ id: `f${i}${j}`, look: { ...C[k], face: f }, pose: { ...restPose(cx, 258.5, 17), root: [cx, 244] } }) + '</g>'; });
+  o += `<text x="${x}" y="176" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="7" fill="#1d262d">${name}</text>`; });
+document.getElementById('s').innerHTML = o; window.ready = true;
+</script></body></html>

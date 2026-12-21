@@ -1,0 +1,44 @@
+// @title Good Cop, Sad Cop: Theme
+// @cycles 9
+// @reverb 0.55
+// @drumkit 40
+// @mix gm_tenor_sax vol=150 pan=-4
+// @mix gm_acoustic_bass vol=115
+// @mix gm_epiano1 vol=62 pan=20
+// @mix gm_vibraphone vol=52 pan=-28
+// @mix gm_muted_trumpet vol=58 pan=30
+// @mix drums vol=95
+// D minor, 75 BPM: one bar is 3.2 s, so the title card (6.4 s) is bars 1-2.
+// THE LAMENT (Ray): up a fifth, hang on the flat sixth, sigh down a half step.
+setcps(75/60/4)
+const S = (p) => note(p).s("gm_tenor_sax")
+const lament = S(`<
+  [d4@0.5 a4@2.5 [bb4 a4]@1]
+  [f4@1 e4@0.5 f4@0.25 e4@0.25 d4@1.2 ~@0.8]
+  [d4@0.5 c5@2 [bb4 a4]@1 g4@0.5]
+  [a4@2.8 ~@1.2]
+  [d5@1.75 [c5 bb4]@0.75 a4@1 f4@0.5]
+  [g4@1.25 bb4@0.75 a4@0.5 g4@0.5 e4@1]
+  [f4@0.75 e4@0.5 cs4@0.75 e4@0.5 g4@0.5 bb4@1]
+  [a4@1 d4@3]
+  [d4@3.5 ~@0.5]
+>`).gain("<[0.85 1.05 0.9] [0.95 0.85] [0.9 1.1 0.95] 1 [1.15 1 0.9] 1 0.95 [1 0.9] 0.75>")
+const bass = note(`<
+  [d2 ~ a1 [~ c2]] [d2 ~ f2 [~ e2]] [g1 ~ d2 [~ g2]] [a1 ~ e2 [~ cs2]]
+  [bb1 ~ f2 [~ a1]] [g1 ~ bb1 [~ b1]] [a1 ~ e2 a1] [d2 ~ a1 d1] [d1@3.5 ~@0.5]
+>`).s("gm_acoustic_bass").gain(0.95)
+const keys = note(`<
+  [~ [f3,a3,c4,e4]@3] [~ [f3,a3,c4,e4]@3] [~ [f3,bb3,d4,a4]@3] [~ [g3,cs4,e4,bb4]@3]
+  [~ [d3,f3,a3,c4]@3] [~ [e3,bb3,d4]@3] [~ [g3,bb3,cs4,e4]@3] [~ [f3,a3,c4,e4]@3] [[f3,a3,cs4,e4]@3.5 ~@0.5]
+>`).s("gm_epiano1").gain(0.6)
+const vibes = note(`<
+  ~ [~ ~ ~ [e5 a5]] ~ [~ ~ [bb5 g5] e5] ~ [~ ~ ~ [d5 g5]] ~ [~ [a5 e5] c5 ~] [[d5,e5,a5]@3.5 ~@0.5]
+>`).s("gm_vibraphone").gain(0.6)
+const horn = note(`<~ ~ ~ [~ ~ [~ a4] [bb4 cs5]] ~ ~ ~ [~ ~ [a4 f4] e4] ~>`).s("gm_muted_trumpet").gain(0.7)
+const brush = stack(
+  s("rd ~ rd [~ rd]").gain("0.5 0 0.4 0.32"),
+  s("~ sd ~ sd").gain("0 0.42 0 0.46"),
+  s("ph*2").gain("0 0.3"),
+  s("bd ~ ~ ~").gain(0.45))
+arrange([8, stack(lament, bass, keys, vibes, horn, brush)],
+  [1, stack(lament.early(8), bass.early(8), keys.early(8), vibes.early(8), s("cr").gain(0.4))])
