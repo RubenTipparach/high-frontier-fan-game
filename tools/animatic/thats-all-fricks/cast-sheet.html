@@ -1,0 +1,8 @@
+<!doctype html><html><body style="margin:0;background:#f4efe6"><svg id="s" viewBox="0 0 320 140" width="1600" height="700"></svg>
+<script type="module">
+import { drawCutout, restPose } from '/scripts/rig2d/cutout.mjs';
+import { GARY, LINDA, KYLE, DOUG } from '/tools/animatic/thats-all-fricks/cast.js';
+const L = [GARY, LINDA, KYLE, DOUG]; let o = '';
+L.forEach((look, i) => { o += drawCutout({ id: 'c' + i, look: { ...look, hands: { L: 'relaxed', R: i === 3 ? 'thumb' : 'relaxed' } }, pose: { ...restPose(45 + i * 77, 130, 17), rot: { upperL: -10, upperR: 10 } } }); });
+document.getElementById('s').innerHTML = o; window.ready = true;
+</script></body></html>

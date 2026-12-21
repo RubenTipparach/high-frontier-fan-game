@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Luckiest+Guy&family=Pacifico&display=block" rel="stylesheet">
+<style>html,body{margin:0;background:#000}svg{display:block;width:1280px;height:720px}#over{position:absolute;left:0;top:0;width:1080px;height:1920px}
+/* a soft 90s broadcast look: a touch of blur and warmth */
+#main{filter:blur(0.55px) saturate(1.08) contrast(1.03)}</style></head><body>
+<svg id="main" viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="frame"><rect width="320" height="180"/></clipPath>
+<filter id="figshade" x="-10%" y="-5%" width="120%" height="110%"><!-- one shader over the whole puppet: a soft inner shadow on the side away from the light (screen left light) -->
+<feComponentTransfer in="SourceAlpha" result="inv"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
+<feOffset in="inv" dx="-0.9" dy="0.2" result="off"/><feGaussianBlur in="off" stdDeviation="0.35" result="blur"/>
+<feComposite in="blur" in2="SourceAlpha" operator="in" result="sh"/><feFlood flood-color="#2a1a2a" flood-opacity=".22"/><feComposite in2="sh" operator="in" result="tint"/>
+<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="tint"/></feMerge></filter>
+<filter id="yellow"><feColorMatrix type="matrix" values="0.62 0.45 0.12 0 0.04  0.5 0.48 0.1 0 0.03  0.25 0.3 0.12 0 0  0 0 0 1 0"/></filter>
+<radialGradient id="vg" cx="50%" cy="50%" r="72%"><stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".5"/></radialGradient></defs>
+<g clip-path="url(#frame)"><g id="shake"><g id="cam">
+<image data-plate="exterior" href="sets/exterior.jpg" width="320" height="180" preserveAspectRatio="xMidYMid slice"/>
+<image data-plate="living" href="sets/living.jpg" width="320" height="180" preserveAspectRatio="xMidYMid slice"/>
+<image data-plate="wreck" href="sets/wreck.jpg" width="320" height="180" preserveAspectRatio="xMidYMid slice"/>
+<g id="dyn"></g></g></g><g id="fx"></g><g id="hud"></g></g></svg>
+<svg id="over" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="module" src="anim.js"></script></body></html>

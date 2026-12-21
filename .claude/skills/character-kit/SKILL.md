@@ -22,7 +22,7 @@ These are the conventions the stock kits share (Freepik / GraphicMama /
 Creative Market "constructor" and "creation kit" packs, and the cut-out puppet
 pipelines in Adobe Character Animator, Duik and Godot's cutout tutorial):
 
-1. **Flat colour, no outlines, no gradients.** Each material (skin, shirt,
+1. **Flat colour, no outlines, no gradients.** (Owner 2026-12-21: fully flat, `look.flat`; see the critique log below.) Each material (skin, shirt,
    trousers, hair, shoes) has exactly two tones: the base and ONE darker shade.
    The shade is a crescent on the side away from a fixed light (screen left).
    No black line art; shapes are separated by colour alone.
@@ -43,9 +43,10 @@ pipelines in Adobe Character Animator, Duik and Godot's cutout tutorial):
 5. **Clothes belong to the part they cover.** A short sleeve is a flared piece on
    the upper arm with a straight hem; trousers are the pelvis piece plus the
    thigh / shin capsules in cloth colour; shorts are a hem on the thigh.
-6. **Proportions: about 6.3 heads, big head, slim limbs.** Stylised, not
-   anatomical (stock flat kits sit between 5.5 and 7 heads). Shoulders a little
-   wider than the hips on men, hips wider and waist narrower on women. Short neck.
+6. **Proportions: about 6.6 heads, big head, slim limbs, on the landmark
+   guide below.** Stylised, not anatomical (stock flat kits sit between 5.5 and
+   7 heads). Shoulders a little wider than the hips on men, hips wider and waist
+   narrower on women. Short neck. See "Proportion guide".
 7. **Simple face.** Dot eyes, short brow strokes, a tiny nose hook, a small
    mouth, optional blush ovals. Expressions are SWAPS of eyes / brows / mouth,
    never a deformation.
@@ -58,6 +59,87 @@ pipelines in Adobe Character Animator, Duik and Godot's cutout tutorial):
 10. **One view per part set.** Front first. A 3/4, side or back view is a new
     set of parts on its own rest skeleton (the kits draw a turnaround), not a
     rotation of the front parts.
+
+## Owner critique log (2026-12-21, "That's All, Fricks!" cast) - follow these
+
+The owner reviewed the first sitcom cast against a stock Freepik constructor kit
+(flat man in a cream tee: arms close to the body, hands at the thigh, no shading)
+and asked that every character-design critique land in this skill.
+
+- **Flat colour by default for new casts: `look.flat = true`.** No shade
+  crescents on the pieces ("it helps keeping the character flat in color").
+  Per-piece crescents draw a stripe down every limb and made the arms read wrong.
+- **Shading, if any, is a SHADER over the whole figure, never baked into the
+  pieces** ("use a shader instead of adding it to the pieces"). Wrap the posed
+  figure in one SVG filter (e.g. a soft inner shadow on the side away from the
+  light: inverted alpha, offset, blur, composited in; see
+  `tools/animatic/thats-all-fricks/index.html#figshade`).
+- **No seam lines on flat colour** ("when color, do not add these lines"): no
+  sleeve cuff stroke, belt stroke, chest strokes or shoe-sole stroke. They are
+  tagged `seam: true` in `cutout.mjs` and `look.flat` drops them. Pattern and
+  garment shapes (argyle, a vest's V and hem, print flowers) stay.
+- **The forearm's end matches the hand's wrist, by TAPERING THE FOREARM, never
+  by growing the hand** ("make sure the ends of the fore arms match the hand
+  wrist size", then "hands are way too big" when the first fix scaled the hand
+  up to the forearm's width and the palms covered half the thigh). In flat looks
+  the hand keeps its size (the style's hand scale x 1.45, about half a head wrist to
+  fingertip, fingertips at mid-thigh at rest) and the forearm capsule's
+  wrist radius is set to half the hand rig's wrist width (`HAND_WRIST`), so the
+  sleeve narrows into the hand. Check both: no step at the wrist, and the hand
+  no bigger than the face is tall.
+- **Arms at rest hug the body, elbows soft, hands at the SIDE of the thigh**
+  ("his arms are kinda weird"). Not dead straight, not splayed out, not crossed
+  in front of the hips. In animatic code the rest arms are
+  `{ upperL: -1, foreL: 9, handL: 4, upperR: 1, foreR: -9, handR: -4 }`.
+- **Hats sit OVER the hair; hair never pokes through.** Pair a cap with a short
+  style (`buzz`). A backwards cap from the front is the crown plus the strap
+  opening on the forehead; the brim is hidden behind the head (a visible brim
+  read as a hat lid). `look.hat = 'capBack'`, `hatColor`.
+- New swaps added for that cast: `vest` (`plain` / `argyle`, `vestColor`) over a
+  long-sleeve shirt, `topPattern: 'hibiscus'` (`patternColor`) for a Hawaiian
+  shirt, `hat: 'capBack'`.
+- **Sitting facing the camera:** thighs foreshortened (`len` 0.5), knees spread
+  apart, shins angled back in to the feet (`reach` with the knee bending
+  outward). Knees together or straight legs read as standing in front of the seat.
+
+## Proportion guide (owner, 2026-12-21: "update the skill with this proportion guide to maintain consistency")
+
+The owner sent the classic 8-head figure guides (front and side views, adult
+male / female / child, each head unit numbered). The kit keeps the big
+stylised head but puts every body landmark where those guides put it, relative
+to the body. Measured in heads from the head top, on the rest skeleton
+(`skeleton()` in `cutout.mjs`, one head = headTop to headBase):
+
+| Landmark | Guide (8-head) | Kit (6.6-head) | Skeleton joint |
+|---|---|---|---|
+| Chin | 1 | 1 | `headBase` y -1.92 |
+| Shoulders | about 1/3 head under the chin | 1.3 | `sh` y -1.6 |
+| Elbow | waist / navel | 2.4 | `el` y -0.52 |
+| Crotch | 4 (half the height) | about 3.4 (just over half) | pelvis 0, `hip` 0.14 |
+| Wrist | at the crotch | 3.4 | `wr` y 0.5 |
+| Fingertips | mid-thigh | 3.9 | `tip` y 1.0 |
+| Knee | 6 (half way crotch to sole) | 4.7 | `kn` y 1.8 |
+| Ankle / sole | 8 | 6.3 / 6.5 | `an` 3.36, sole `ROOT_TO_SOLE` 3.58 |
+
+Rules that fall out of it:
+- **Legs are about half the standing height.** A big head is paid for by a
+  shorter torso, never by short legs.
+- **Arms hang to the crotch at the wrist and mid-thigh at the fingertips.** If
+  the hands end at the hip, the arms are too short; if they reach the knee, too
+  long.
+- **The hand is about half a head, wrist to fingertip, and never wider than
+  the wrist allows** (see the hand rule in the critique log): the forearm tapers
+  into it.
+- **A child uses the same landmarks on about 5 heads** (guide: crotch at about
+  3 of 5). Women and men share the vertical landmarks; only widths differ.
+- **`restPose(x, footY, h)` puts the pelvis `ROOT_TO_SOLE` heads above the
+  sole.** Import the constant; never hard-code the old 3.26. Code that converts
+  metres to heads (an animatic's `hAt`) divides by the figure's full height in
+  heads, about 6.57 with hair.
+- **Check with the overlay.** `tools/animatic/thats-all-fricks/proportions.html`
+  draws each cast member at rest with a head-unit ruler and the landmark ticks;
+  render it after any change to the skeleton, a style, or a new build, and
+  compare with the table.
 
 ## Builds and styles
 
@@ -158,8 +240,9 @@ page with Playwright (`NODE_PATH=$(npm root -g)`) and screenshot it.
 
 - Render the kit sheet and at least three posed figures, and look: no seam or
   notch at any joint at any angle, no part floating free, arms behind are behind.
-- Hands at the right size (about 0.4 head from wrist to fingertip); heads about
-  1/6 of the height.
+- Proportions on the guide: render the proportion overlay and check wrist at the
+  crotch, fingertips mid-thigh, knee half way down the leg, legs about half the
+  height; hands about half a head long; heads about 1/6.6 of the height.
 - CLAUDE.md: SVG art goes to the owner as a rendered screenshot first, and only
   goes into the game after sign-off.
 

@@ -68,8 +68,11 @@ export function skeleton(body = 'female', style = 'slim') {
     pelvis: [0, 0], chest: [0, -1.2], neck: [0, -1.74], headBase: [0, -1.92], headTop: [0, -2.92],
   };
   for (const [s, k] of [['L', 1], ['R', -1]]) {
-    J['sh' + s] = [k * sh, -1.6]; J['el' + s] = [k * (sh + 0.1), -0.58]; J['wr' + s] = [k * (sh + 0.15), 0.32]; J['tip' + s] = [k * (sh + 0.17), 0.72];
-    J['hip' + s] = [k * hip, 0.14]; J['kn' + s] = [k * (hip + 0.02), 1.62]; J['an' + s] = [k * (hip + 0.03), 3.04]; J['toe' + s] = [k * (hip + 0.13), 3.2];
+    // proportions checked against the owner's 8-head figure guides (2026-12-21):
+    // elbow at the waist, wrist at the crotch, fingertips at mid-thigh, knee half
+    // way from crotch to sole, legs about half the standing height
+    J['sh' + s] = [k * sh, -1.6]; J['el' + s] = [k * (sh + 0.1), -0.52]; J['wr' + s] = [k * (sh + 0.15), 0.5]; J['tip' + s] = [k * (sh + 0.17), 1.0];
+    J['hip' + s] = [k * hip, 0.14]; J['kn' + s] = [k * (hip + 0.02), 1.8]; J['an' + s] = [k * (hip + 0.03), 3.36]; J['toe' + s] = [k * (hip + 0.13), 3.52];
   }
   const R = m
     ? { sh: 0.155, el: 0.12, wr: 0.095, hip: 0.22, kn: 0.165, an: 0.11 }
@@ -99,8 +102,10 @@ export function aim(sk, pose, b, p) {
   const d = (Math.atan2(want[1], want[0]) - Math.atan2(cur[1], cur[0])) * 180 / Math.PI;
   return (((pose.rot && pose.rot[b]) || 0) + d + 540) % 360 - 180;
 }
+// pelvis to sole, in heads (the rest skeleton's ankle + the shoe)
+export const ROOT_TO_SOLE = 3.58;
 export function restPose(cx = 150, footY = 318, h = 46) {
-  return { root: [cx, footY - 3.26 * h], scale: h, rot: {}, armsBehind: [] };
+  return { root: [cx, footY - ROOT_TO_SOLE * h], scale: h, rot: {}, armsBehind: [] };
 }
 
 // ---- shape builders (rest coordinates) ---------------------------------------------
@@ -155,6 +160,10 @@ export const OPTIONS = {
   mouth: ['', 'AI', 'E', 'O', 'U', 'MBP', 'FV', 'L', 'etc'],   // lip-sync swaps (eyes / brows untouched)
   top: ['tee', 'polo', 'longsleeve', 'jacket', 'jumpsuit'],
   bottom: ['trousers', 'shorts', 'skirt'],
+  vest: ['', 'plain', 'argyle'],          // a sweater vest over the top (vestColor)
+  hat: ['', 'capBack'],                   // a baseball cap worn backwards (hatColor)
+  topPattern: ['', 'hibiscus'],
+  flat: [false, true],                    // no shade crescents: flat colour only           // a print on the top (patternColor): a Hawaiian shirt
   hand: ['relaxed', 'open', 'wave', 'fist', 'point', 'peace', 'thumb', 'ok', 'hold', 'pinch', 'flat'],   // HAND_POSE_NAMES
 };
 
@@ -184,6 +193,16 @@ function headParts(sk, look) {
   out.push(...faceShapes(look.face, cy, skin, look.blush, look.mouth));
   if (H.front) out.push({ d: H.front, fill: hair, shade: true });
   if (H.extra) out.push(...H.extra.map((d) => ({ d, fill: shade(hair, 0.82) })));
+  if (look.hat === 'capBack') {
+    // a cap worn backwards: the crown hugs the skull, the strap opening sits on
+    // the forehead (hair showing through)
+    const hc = look.hatColor || '#2f5fae', top = cy - 0.5, Y = (v) => cy + v;
+    // (the brim points away from us, hidden behind the head)
+    out.push({ d: blob([[0, top - 0.09], [0.3, top - 0.03], [0.43, Y(-0.3)], [0.44, Y(-0.16)], [0.2, Y(-0.21)], [0, Y(-0.22)], [-0.2, Y(-0.21)], [-0.44, Y(-0.16)], [-0.43, Y(-0.3)], [-0.3, top - 0.03]]), fill: hc, shade: true });
+    out.push({ d: blob([[-0.14, Y(-0.215)], [-0.11, Y(-0.33)], [0, Y(-0.37)], [0.11, Y(-0.33)], [0.14, Y(-0.215)]]), fill: hair });
+    out.push({ d: `M-0.13,${f2(Y(-0.3))}L0.13,${f2(Y(-0.3))}`, stroke: shade(hc, 0.7), width: 0.03 });
+    out.push({ d: ell(0, top - 0.08, 0.04, 0.025), fill: shade(hc, 0.7) });
+  }
   return { back, front: out };
 }
 
@@ -277,6 +296,10 @@ export { HAND_POSES };
 export const HAND_SCALE = 0.85;   // the hand shapes are drawn at this size about the wrist
 // ---- hands: the hand rig (scripts/rig2d/hand.mjs), 100 units = 0.42 head -----------
 const HU = 0.0042;
+// the hand rig's wrist width (hand units, back view): flat looks size the hand from
+// it so the forearm's end and the wrist are the same width (owner: "make sure the
+// ends of the fore arms match the hand wrist size")
+const HAND_WRIST = 30.5;
 // The hand as kit shapes: one silhouette in one colour with a faint shade, gap
 // and crease lines, and the thumb on top when it crosses in front. `kind` is a
 // pose name or a hand pose object ({ view, rot, len, thumbFront }).
@@ -292,6 +315,13 @@ export function handShapes(kind, fill) {
   if (over.length) out.push({ ds: over, fill, flat: true, unit: HU });
   if (front.length) out.push({ ds: front, fill, flat: true, unit: HU });
   return out;
+}
+
+// a five-petal print flower (Hawaiian shirt), centred at x, y
+function flower(x, y, r, c) {
+  let d = '';
+  for (let k = 0; k < 5; k++) { const a = (k * 72 - 90) * Math.PI / 180; d += ell(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.42, r * 0.42); }
+  return [{ d, fill: c }, { d: ell(x, y, r * 0.25, r * 0.25), fill: shade(c, 0.7) }];
 }
 
 function clothes(look) {
@@ -317,12 +347,30 @@ export function buildParts(look) {
   const sw = Math.abs(J.shL[0]), w = (fem ? 0.34 : 0.4) * ST.torso, hw = (fem ? 0.4 : 0.38) * ST.torso;
   const torso = blob(sym([[0.1, -1.76], [sw - 0.1, -1.73], [sw + 0.02, -1.6], [sw - 0.02, -1.38], [fem ? sw - 0.08 : sw - 0.06, -1.05], [w, -0.55], [hw, -0.12], [0.2, -0.06]]));
   const ts = [{ d: torso, fill: cloth, shade: true }];
-  if (fem) ts.push({ d: `M-0.3,-1.06Q-0.17,-0.98 -0.06,-1.07M0.06,-1.07Q0.17,-0.98 0.3,-1.06`, stroke: shade(cloth, 0.86), width: 0.03 });
+  if (fem) ts.push({ d: `M-0.3,-1.06Q-0.17,-0.98 -0.06,-1.07M0.06,-1.07Q0.17,-0.98 0.3,-1.06`, stroke: shade(cloth, 0.86), width: 0.03, seam: true });
   // neckline
   if (L.top === 'polo') ts.push({ d: `M-0.03,-1.76L-0.22,-1.79L-0.13,-1.6Z M0.03,-1.76L0.22,-1.79L0.13,-1.6Z`, fill: L.collar }, { d: `M0,-1.74L0,-1.5`, stroke: shade(cloth, 0.8), width: 0.02 });
   else if (L.top === 'jacket') ts.push({ d: `M-0.1,-1.76L0.1,-1.76L0.05,-0.1L-0.05,-0.1Z`, fill: L.collar }, { d: `M-0.1,-1.76L-0.22,-1.5L-0.05,-1.1Z M0.1,-1.76L0.22,-1.5L0.05,-1.1Z`, fill: shade(cloth, 0.78) });
   else if (L.top === 'jumpsuit') ts.push({ d: `M0,-1.7L0,-0.1`, stroke: shade(cloth, 0.75), width: 0.025 }, { d: ell(0.2, -1.32, 0.07, 0.05), fill: L.collar });
   else ts.push({ d: `M-0.13,-1.77Q0,-1.6 0.13,-1.77`, stroke: shade(cloth, 0.82), width: 0.035 });
+  if (L.topPattern === 'hibiscus') {
+    // a Hawaiian shirt: flowers scattered over the front (inside the torso outline)
+    const pc = L.patternColor || '#f2c94c';
+    for (const [x, y, r] of [[-0.24, -1.5, 0.08], [0.14, -1.42, 0.07], [-0.05, -1.12, 0.08], [0.26, -0.92, 0.08], [-0.26, -0.78, 0.07], [0.06, -0.55, 0.08], [-0.15, -0.3, 0.07], [0.27, -0.26, 0.06]]) ts.push(...flower(x, y * 1, r, pc));
+  }
+  if (L.vest) {
+    // a sweater vest: the torso without the shoulders, a deep V neck, a ribbed hem;
+    // argyle diamonds in the darker tone
+    const vc = L.vestColor || '#8a3a3a';
+    ts.push({ d: blob(sym([[0.0, -1.32], [0.12, -1.74], [sw - 0.24, -1.72], [sw - 0.22, -1.5], [sw - 0.14, -1.22], [w * 0.98, -0.55], [hw * 0.98, -0.12], [0.2, -0.07]])), fill: vc, shade: true });
+    if (L.vest === 'argyle') {
+      const dk = shade(vc, 0.72);
+      for (const [x, y] of [[0, -0.98], [-0.2, -0.66], [0.2, -0.66], [0, -0.34], [-0.26, -1.2], [0.26, -1.2]]) ts.push({ d: `M${f2(x)},${f2(y - 0.15)}L${f2(x + 0.1)},${f2(y)}L${f2(x)},${f2(y + 0.15)}L${f2(x - 0.1)},${f2(y)}Z`, fill: dk });
+      ts.push({ d: `M-0.3,-1.12L0.3,-0.42M0.3,-1.12L-0.3,-0.42`, stroke: L.collar, width: 0.015 });
+    }
+    ts.push({ d: `M-${f2(hw * 0.97)},-0.2L${f2(hw * 0.97)},-0.2`, stroke: shade(vc, 0.7), width: 0.06 });
+    ts.push({ d: `M-0.12,-1.74L0,-1.32L0.12,-1.74`, stroke: shade(vc, 0.7), width: 0.04 });
+  }
   parts.torso = { bone: 'spine', layer: 30, shapes: ts };
 
   // pelvis (trouser top / skirt): one piece over the thigh tops
@@ -330,18 +378,24 @@ export function buildParts(look) {
   const pelvisD = C.skirt
     ? blob(sym([[0.2, -0.12], [pw - 0.02, -0.08], [pw + 0.1, 0.5], [pw + 0.14, 0.95], [0.2, 0.98]]))
     : blob(sym([[0.2, -0.12], [pw - 0.03, -0.1], [pw, 0.15], [pw - 0.02, 0.4], [0.06, 0.42], [0.0, 0.3]]));
-  parts.pelvis = { bone: 'root', layer: 25, shapes: [{ d: pelvisD, fill: C.pants, shade: true }, { d: `M${-pw + 0.02},-0.06L${pw - 0.02},-0.06`, stroke: shade(C.pants, 0.7), width: 0.04 }] };
+  parts.pelvis = { bone: 'root', layer: 25, shapes: [{ d: pelvisD, fill: C.pants, shade: true }, { d: `M${-pw + 0.02},-0.06L${pw - 0.02},-0.06`, stroke: shade(C.pants, 0.7), width: 0.04, seam: true }] };
 
   for (const [s, k] of [['L', 1], ['R', -1]]) {
     // arms
     const up = [{ d: capsule(J['sh' + s], J['el' + s], R.sh, R.el), fill: C.long ? cloth : skin, shade: true }];
     if (!C.long) up.push({ d: sleeve(J['sh' + s], J['el' + s], R.sh, R.el, 0.48), fill: cloth, shade: true });
+    if (!C.long && L.topPattern === 'hibiscus') { const m = add(J['sh' + s], mul(sub(J['el' + s], J['sh' + s]), 0.22)); up.push(...flower(m[0], m[1], 0.07, L.patternColor || '#f2c94c')); }
     parts['upper' + s] = { bone: 'upper' + s, layer: 50, side: s, shapes: up };
-    const fore = [{ d: capsule(J['el' + s], J['wr' + s], R.el, R.wr), fill: C.long ? cloth : skin, shade: true }];
-    if (C.long) fore.push({ d: `M${P(add(J['wr' + s], [-R.wr * 1.15, -0.08]))}L${P(add(J['wr' + s], [R.wr * 1.15, -0.08]))}`, stroke: shade(cloth, 0.78), width: 0.03 });
+    // flat looks: the hand stays its normal size and the forearm TAPERS to the
+    // hand's wrist width (owner: ends of the forearms match the wrist; then "hands
+    // are way too big" when the hand was scaled up to the forearm instead)
+    const HS = L.flat ? ST.hand * 1.45 : ST.hand;   // flat: about half a head wrist to fingertip (guides: fingertips at mid-thigh)
+    const RW = L.flat ? (HAND_WRIST * HU * HAND_SCALE * HS) / 2 : R.wr;
+    const fore = [{ d: capsule(J['el' + s], J['wr' + s], R.el, RW), fill: C.long ? cloth : skin, shade: true }];
+    if (C.long) fore.push({ d: `M${P(add(J['wr' + s], [-R.wr * 1.15, -0.08]))}L${P(add(J['wr' + s], [R.wr * 1.15, -0.08]))}`, stroke: shade(cloth, 0.78), width: 0.03, seam: true });
     parts['fore' + s] = { bone: 'fore' + s, layer: 51, side: s, shapes: fore };
     const hands = handShapes(L.hands[s], skin);
-    parts['hand' + s] = { bone: 'hand' + s, layer: 52, side: s, mirror: k, origin: J['wr' + s], handScale: ST.hand, shapes: hands };
+    parts['hand' + s] = { bone: 'hand' + s, layer: 52, side: s, mirror: k, origin: J['wr' + s], handScale: HS, shapes: hands };
     // legs
     const thighFill = C.short || C.skirt ? skin : C.pants;
     const th = [{ d: capsule(J['hip' + s], J['kn' + s], R.hip, R.kn), fill: thighFill, shade: true }];
@@ -350,7 +404,7 @@ export function buildParts(look) {
     parts['shin' + s] = { bone: 'shin' + s, layer: 11, side: s, shapes: [{ d: capsule(J['kn' + s], J['an' + s], R.kn, R.an), fill: C.short || C.skirt ? skin : C.pants, shade: true }] };
     const a = J['an' + s];
     parts['foot' + s] = { bone: 'foot' + s, layer: 12, side: s, scaleAbout: ST.foot !== 1 ? [a, ST.foot] : null, shapes: [{ d: blob(mirror([[-0.12, -0.06], [0.1, -0.07], [0.25, 0.05], [0.27, 0.17], [0.02, 0.19], [-0.15, 0.17], [-0.16, 0.04]], k).map((p) => add(p, a))), fill: L.shoes, shade: true },
-      { d: `M${P(add(a, [k * -0.15, 0.15]))}L${P(add(a, [k * 0.25, 0.165]))}`, stroke: '#f2f2f2', width: 0.035 }] };
+      { d: `M${P(add(a, [k * -0.15, 0.15]))}L${P(add(a, [k * 0.25, 0.165]))}`, stroke: '#f2f2f2', width: 0.035, seam: true }] };
   }
   return { sk, parts, look: L };
 }
@@ -394,6 +448,8 @@ function partSvg(part, name, uid, xf) {
 // explode > 0 pulls the parts apart (the kit's exploded view).
 export function drawCutout({ id = 'cut', look = {}, pose, explode = 0 }) {
   const { sk, parts } = buildParts(look);
+  // look.flat: one colour per material, no shade crescents, no seam lines (the stock kits' look)
+  if (look.flat) for (const part of Object.values(parts)) part.shapes = part.shapes.filter((sh) => !sh.seam).map((sh) => (sh.shade ? { ...sh, shade: false } : sh));
   pose = pose || restPose();
   const { joints, world } = fk(sk, pose);
   const behind = new Set(pose.armsBehind || []);
@@ -426,6 +482,8 @@ export function drawCutout({ id = 'cut', look = {}, pose, explode = 0 }) {
 // A head alone (for the expressions row), centred at [x, y] with size px/head.
 export function drawHead({ id = 'h', look = {}, x, y, size }) {
   const { sk, parts } = buildParts(look);
+  // look.flat: one colour per material, no shade crescents, no seam lines (the stock kits' look)
+  if (look.flat) for (const part of Object.values(parts)) part.shapes = part.shapes.filter((sh) => !sh.seam).map((sh) => (sh.shade ? { ...sh, shade: false } : sh));
   const c = [0, sk.J.headBase[1] - 0.47];
   const xf = `translate(${f2(x)},${f2(y)}) scale(${f2(size)}) translate(${f2(-c[0])},${f2(-c[1])})`;
   return `<g>${partSvg(parts.hairBack, 'hb', id, xf)}${partSvg(parts.head, 'hd', id, xf)}</g>`;

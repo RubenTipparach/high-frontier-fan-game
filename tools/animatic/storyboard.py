@@ -24,7 +24,7 @@ def img(path, crop=None, w=960):
 
 e = html.escape
 fmt = lambda t: f'{int(t // 60)}:{int(t % 60):02d}'
-COL = {'est': '#cfe0f7', 'dia': '#fbe3c8', 'ins': '#e6e1f5', 'btn': '#f6c9cb'}
+COL = {'ttl': '#fff0a8', 'est': '#cfe0f7', 'dia': '#fbe3c8', 'ins': '#e6e1f5', 'btn': '#f6c9cb'}
 bar = ''.join(f'<a class="seg" href="#panel-{n}" style="flex:{P[n]["dur"]};background:{COL[B["panels"][str(n)]["kind"]]}">{n}</a>' for n in sorted(P))
 ticks = ''.join(f'<span>{fmt(END * k / 4)}</span>' for k in range(5))
 cards = []
@@ -34,9 +34,16 @@ for n in sorted(P):
     dia = ''.join(f'<b>{e(l["who"])}</b>{e(l["sub"])}<br>' for l in lines)
     a, b = P[n]['start'], P[n]['start'] + P[n]['dur']
     frame = img(os.path.join(keys_dir, f'{K[str(n)]:05d}.jpg'))
+    # the 9:16 cut of the same frame (keys/v/), shown beside the wide one
+    vp = os.path.join(keys_dir, 'v', f'{K[str(n)]:05d}.jpg')
+    vert = f'<img class="vframe" src="{img(vp, None, 300)}" alt="Panel {n}, 9:16">' if os.path.exists(vp) else ''
+    # extra beats inside a panel (keys.json "extra": {panel: [frames]}), as a small strip
+    ex = K.get('extra', {}).get(str(n), [])
+    beats = ''.join(f'<img src="{img(os.path.join(keys_dir, f"{x:05d}.jpg"), None, 360)}" alt="Panel {n}, beat {i + 1}">' for i, x in enumerate(ex))
+    beats = f'<div class="beats">{beats}</div>' if beats else ''
     cards.append(f'''<article class="panel" id="panel-{n}">
   <div class="top"><span class="num">{n}</span><span class="tc">{a:.1f}s to {b:.1f}s</span><span class="shot">{e(note["shot"])}</span></div>
-  <img class="frame" src="{frame}" alt="Panel {n}">
+  <div class="pics"><img class="frame" src="{frame}" alt="Panel {n}">{vert}</div>{beats}
   <p class="act">{e(note["action"])}</p>
   {f'<div class="dia">{dia}</div>' if dia else ''}
   <dl class="row"><dt>Sound</dt><dd>{e(note["sound"])}</dd><dt>Voice</dt><dd>{e(note["voice"])}</dd></dl>
@@ -86,6 +93,9 @@ h2{{font:700 26px/1.15 Inter,sans-serif;margin:0 0 14px}}
 .tc{{font:700 14px "Courier Prime",monospace;white-space:nowrap}}
 .shot{{font-size:13px;color:var(--soft)}}
 .frame{{width:100%;aspect-ratio:16/9;object-fit:cover;border:2px solid #1f2023;border-radius:4px;display:block}}
+.pics{{display:flex;gap:8px;align-items:flex-start}}.pics .frame{{flex:1 1 0}}
+.vframe{{flex:0 0 auto;width:24%;aspect-ratio:9/16;object-fit:cover;border:2px solid #1f2023;border-radius:4px;display:block}}
+.beats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px}}.beats img{{width:100%;aspect-ratio:16/9;object-fit:cover;border:1.5px solid #1f2023;border-radius:3px;display:block}}
 .act{{margin:0;font-size:15px}}
 .dia{{font:15px/1.45 "Courier Prime",monospace;padding:8px 10px;border-left:3px solid var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}}
 .dia b{{display:block;font-weight:700}}
@@ -110,7 +120,7 @@ td{{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertica
   <div class="facts"><div class="fact"><b>{fmt(END)}</b><span>runtime (voiced)</span></div><div class="fact"><b>{len(P)}</b><span>panels</span></div>
   <div class="fact"><b>{voices}</b><span>voices</span></div><div class="fact"><b>16:9 + 9:16</b><span>two cuts, 24 fps</span></div></div></div>
   <div class="strip"><div class="bar">{bar}</div><div class="ticks">{ticks}</div>
-  <div class="key"><span><i style="background:#cfe0f7"></i>Establishing</span><span><i style="background:#fbe3c8"></i>Dialogue</span><span><i style="background:#e6e1f5"></i>Insert</span><span><i style="background:#f6c9cb"></i>Button</span></div></div>
+  <div class="key"><span><i style="background:#cfe0f7"></i>Establishing</span><span><i style="background:#fff0a8"></i>Titles</span><span><i style="background:#fbe3c8"></i>Dialogue</span><span><i style="background:#e6e1f5"></i>Insert</span><span><i style="background:#f6c9cb"></i>Button</span></div></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap"><div class="grid">{''.join(cards)}</div></div></section>
 <section class="band" style="padding-top:0"><div class="wrap"><h2>Cast and voices</h2><div class="cast">{cast}</div></div></section>

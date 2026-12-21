@@ -14,3 +14,4 @@ scratchpad/
 
 __pycache__/
 *.pyc
+tools/animatic/*/aud/
