@@ -310,3 +310,16 @@ in-repo sheet of only OUR cards is `docs/design/kits/all-colonist-cards.jpg`.
 - **Patterns fill the whole garment.** A print (argyle, hibiscus) tiles across
   the entire piece and is CLIPPED to its outline (`clip` on a shape), never a
   small patch in the middle (owner: "its not filling his torso").
+- **Prints wrap round the body.** Lay the print on a cylinder (x = A sin(u/A),
+  rows bowing slightly down at the front) so the motifs squeeze toward the
+  sides; a flat field reads as a sticker (owner: "it needs to wrap around").
+  The print must reach every edge of its garment: a plain margin, or a shade
+  crescent on an overlay garment, reads as a second shape underneath (owner:
+  "look at the sides", "you have a shape underneath"). Overlay garments (a
+  vest) are flat, no shade crescent.
+- **V-necks show the shirt, not skin.** Under a V-neck overlay the neck stops
+  at the collar, the straps hug the neck and slope to a round armhole, and the
+  V carries a ribbed band (owner: "the area between neck and shoulder needs
+  fixing"). The straps run out UNDER the sleeve cap (within its radius of the
+  shoulder joint) so the sleeve laps over the armhole at every arm angle; check a
+  raised-arm pose, not just arms down.

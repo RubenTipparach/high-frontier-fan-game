@@ -341,7 +341,9 @@ export function buildParts(look) {
   const hs = ST.head !== 1 ? [J.headBase, ST.head] : null;
   parts.hairBack = { bone: 'head', layer: 0, shapes: H.back, scaleAbout: hs };
   parts.head = { bone: 'head', layer: 60, shapes: H.front, scaleAbout: hs };
-  parts.neck = { bone: 'neckB', layer: 40, shapes: [{ d: capsule([0, -1.55], J.headBase, 0.09, 0.09), fill: skin }, { d: `M-0.09,-1.92Q0,-1.84 0.09,-1.92L0.09,-1.8Q0,-1.74 -0.09,-1.8Z`, fill: shade(skin, 0.86) }] };
+  // under a V-neck vest the neck stops at the collar, so the V shows the shirt,
+  // not skin (owner: "the area between neck and shoulder needs fixing")
+  parts.neck = { bone: 'neckB', layer: 40, shapes: [{ d: capsule([0, L.vest ? -1.7 : -1.55], J.headBase, 0.09, 0.09), fill: skin }, { d: `M-0.09,-1.92Q0,-1.84 0.09,-1.92L0.09,-1.8Q0,-1.74 -0.09,-1.8Z`, fill: shade(skin, 0.86) }] };
 
   // torso (shirt): shoulders round into the sleeve caps; hem tucks under the pelvis
   const sw = Math.abs(J.shL[0]), w = (fem ? 0.34 : 0.4) * ST.torso, hw = (fem ? 0.4 : 0.38) * ST.torso;
@@ -362,24 +364,37 @@ export function buildParts(look) {
     // a sweater vest: the torso without the shoulders, a deep V neck, a ribbed hem;
     // argyle diamonds in the darker tone
     const vc = L.vestColor || '#8a3a3a';
-    const vestD = blob(sym([[0.0, -1.32], [0.12, -1.74], [sw - 0.24, -1.72], [sw - 0.22, -1.5], [sw - 0.14, -1.22], [w * 0.98, -0.55], [hw * 0.98, -0.12], [0.2, -0.07]]));
-    ts.push({ d: vestD, fill: vc, shade: true });
+    // straps hug the neck and run out under the sleeve cap, so the sleeve always
+    // laps over the armhole, arms down or raised (owner: "the way the vest wraps
+    // around his arm joint is better on the left" - raised arms showed the shirt
+    // shoulder between strap and sleeve)
+    const vestD = blob(sym([[0.0, -1.32], [0.11, -1.76], [sw - 0.17, -1.74], [sw - 0.17, -1.6], [sw - 0.14, -1.44], [sw - 0.09, -1.24], [fem ? sw - 0.07 : sw - 0.05, -1.05], [w + 0.015, -0.55], [hw + 0.015, -0.12], [0.2, -0.05]]));
+    // flat: no shade crescent (it showed as a second shape down the side)
+    ts.push({ d: vestD, fill: vc });
     if (L.vest === 'argyle') {
       // a real argyle: diamonds tip to tip in two tones, tiled over the WHOLE vest
       // front and clipped to it (owner: "its not filling his torso"). No crossing
       // lines: drawn once across the vest they read as a big X ("why does he have an ex")
       const dk = shade(vc, 0.72), lt = shade(vc, 1.18);
+      // wrapped round the body (owner: "it needs to wrap around"): the flat field
+      // is laid on a cylinder, so diamonds squeeze toward the sides and the rows
+      // bow down a little at the front, like a knit seen from slightly above
+      const A = Math.abs(J.shL[0]) - 0.04;          // the vest's widest point: the field reaches every edge
+      const wrap = ([u, v]) => { const a = Math.max(-1.5, Math.min(1.5, u / A)); return [A * Math.sin(a), v + 0.035 * Math.cos(a)]; };
+      const poly = (pts) => { let d = ''; pts.forEach((q, n) => { const [x, y] = wrap(q); d += `${n ? 'L' : 'M'}${f2(x)},${f2(y)}`; }); return d + 'Z'; };
       let d1 = '', d2 = '';
-      for (let j = -2; j <= 12; j++) for (let i = -7; i <= 7; i++) {
+      for (let j = -2; j <= 12; j++) for (let i = -9; i <= 9; i++) {
         if ((i + j) & 1) continue;
         const x = i * 0.1, y = -1.85 + j * 0.15;
-        const dd = `M${f2(x)},${f2(y - 0.15)}L${f2(x + 0.1)},${f2(y)}L${f2(x)},${f2(y + 0.15)}L${f2(x - 0.1)},${f2(y)}Z`;
+        // edges split in two so the squeeze bends them smoothly
+        const dd = poly([[x, y - 0.15], [x + 0.05, y - 0.075], [x + 0.1, y], [x + 0.05, y + 0.075], [x, y + 0.15], [x - 0.05, y + 0.075], [x - 0.1, y], [x - 0.05, y - 0.075]]);
         if (i & 1) d2 += dd; else d1 += dd;
       }
       ts.push({ d: d1, fill: dk, clip: vestD }, { d: d2, fill: lt, clip: vestD });
     }
-    ts.push({ d: `M-${f2(hw * 0.97)},-0.2L${f2(hw * 0.97)},-0.2`, stroke: shade(vc, 0.7), width: 0.06 });
-    ts.push({ d: `M-0.12,-1.74L0,-1.32L0.12,-1.74`, stroke: shade(vc, 0.7), width: 0.04 });
+    ts.push({ d: `M-${f2(hw * 0.97)},-0.2Q0,${f2(-0.2 + 0.07)} ${f2(hw * 0.97)},-0.2`, stroke: shade(vc, 0.7), width: 0.06, clip: vestD });   // the hem bows with the wrap
+    // a ribbed V-neck band
+    ts.push({ d: `M-0.11,-1.76L0,-1.32L0.11,-1.76`, stroke: shade(vc, 0.62), width: 0.06 });
   }
   parts.torso = { bone: 'spine', layer: 30, shapes: ts };
 
@@ -423,6 +438,13 @@ export function buildParts(look) {
 // ---- render ------------------------------------------------------------------------
 function shapeSvg(sh, uid, i) {
   if (sh.unit) { const { unit, ...rest } = sh; return `<g transform="scale(${unit})">${shapeSvg(rest, uid, i)}</g>`; }
+  if (sh.clip) {
+    // clipped to an outline, and optionally to a band of y (a print that stops at a hem)
+    const cid = `${uid}k${i}`, { clip, clipY, ...rest } = sh;
+    let inner = shapeSvg(rest, uid, i);
+    if (clipY) inner = `<clipPath id="${cid}y"><rect x="-5" y="${clipY[0]}" width="10" height="${clipY[1] - clipY[0]}"/></clipPath><g clip-path="url(#${cid}y)">${inner}</g>`;
+    return `<clipPath id="${cid}"><path d="${clip}"/></clipPath><g clip-path="url(#${cid})">${inner}</g>`;
+  }
   if (sh.stroke) return `<path d="${sh.d}" fill="none" stroke="${sh.stroke}" stroke-width="${sh.width}" stroke-linecap="round"/>`;
   const op = sh.opacity != null ? ` opacity="${sh.opacity}"` : '';
   if (sh.ds && sh.flat) return sh.ds.map((d) => `<path d="${d}" fill="${sh.fill}"/>`).join('');
@@ -434,7 +456,6 @@ function shapeSvg(sh, uid, i) {
     const all = (fill, xf = '') => sh.ds.map((d) => `<path d="${d}" fill="${fill}"${xf}/>`).join('');
     return `${all(shade(sh.fill), ` transform="translate(${sh.so || 0.055},0.2)"`)}${all(sh.fill)}`;
   }
-  if (sh.clip) { const cid = `${uid}k${i}`; return `<clipPath id="${cid}"><path d="${sh.clip}"/></clipPath><g clip-path="url(#${cid})"><path d="${sh.d}" fill="${sh.fill}"${op}/></g>`; }
   if (!sh.shade) return `<path d="${sh.d}" fill="${sh.fill}"${op}/>`;
   const id = `${uid}c${i}`;
   // shade crescent: the shape in the dark tone, the lit tone offset toward the light on top
