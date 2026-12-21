@@ -27,7 +27,8 @@ trigger a deploy.
    sound / voice direction, cast with voice notes, sound palette, subtitle style. Frames
    use the real puppets and the real rendered sets, not sketches.
 3. **Animatic**: `tools/animatic/build.sh tools/animatic/<episode>`. Send both MP4s.
-4. **Notes from the owner** -> fix -> re-render both cuts (one `build.sh` run).
+4. **QC pass, then the director's review page** (below), before the owner sees the cut.
+5. **Notes from the owner** -> fix -> re-render both cuts (one `build.sh` run) -> QC again.
 
 ## Pipeline (tools/animatic)
 
@@ -47,10 +48,12 @@ trigger a deploy.
 | `<episode>/storyboard-figs.mjs` | Episode 1 only: posed puppets for its hand-built storyboard page. |
 
 Generated files (`.cache`, `sets/`, `vo/`, `out/`, `track.wav`, `schedule.json`,
-`ends.json`) are git-ignored. A new episode: copy `secret-santa/` (the cleaner template:
+`ends.json`) are git-ignored. A new episode: copy `thats-all-fricks/` (the cleaner template:
 `voices.py` takes `(min length, lead, tail, lines)` per panel and stores the spoken text in
 the schedule), then rewrite the panels in `voices.py`, `anim.js` and `mix.py`, the sets in
 `render_sets.py`, and `storyboard.json`.
+
+**Final cuts (owner 2026-12-21: "keep the final cut of this and final cut of bernal family").** A cut the owner keeps is committed as `<episode>/final/<episode>-wide.mp4` and `-vertical.mp4` (`out/` is git-ignored). Kept: `return-to-office/final/`, `thats-all-fricks/final/`. Rebuild into `out/` freely; only copy to `final/` when the owner says that cut is the one.
 
 **Station sets from Pale-Blue-Dot (owner 2026-12-12: "Port over my station ... so we can use
 various scenes from it").** The owner's `pale-blue-dot` repo has a three.js station mockup
@@ -85,8 +88,8 @@ axis. Floor = outer radius, ceiling = inner radius, the walls the camera faces a
 constant y between them (bottom edge on the floor arc, top edge on the ceiling arc), with
 chamfers at the corners and pressure-frame collars as the ribs. Build the walls from small
 cells, UV-map them in metres so the plates follow the curve, stand props square to the floor
-(`on_floor` / `on_wall`), and keep frames clear of the windows. `secret-santa/render_sets.py`
-(`sweep_mesh`) is the reference. Never put a flat wall or ceiling against a curved floor.
+(`on_floor` / `on_wall`), and keep frames clear of the windows. `station/curved_room_sets.py`
+(`sweep_mesh`, the dropped Secret Santa episode's sets) is the reference. Never put a flat wall or ceiling against a curved floor.
 
 **Storyboard workflow (episode 2 on):** voice first (`voices.py`, `align.py`,
 `lipsync.py`, `mix.py`) so the strip carries real timings; write `anim.js`; render one key
@@ -98,7 +101,7 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 | # | Folder | Cast | Notes |
 |---|---|---|---|
 | 1 | `return-to-office/` | Duke (Botany Bay Convicts), Anselm (Vatican Observers) | Return-to-office email at Neptune. 1:16. |
-| 2 | `secret-santa/` | Vee (VR Simulcasters), Malcolm (Malcolm) | Livestreamed Secret Santa; festive module set. About 0:38. The owner asked for a non-IT topic and different characters than episode 1. |
+| 2 | (dropped) | Vee, Malcolm | Livestreamed Secret Santa. Owner 2026-12-21: "secret santa sucks". Removed from the branch (it is in git history); only its curved station sets survive as `station/curved_room_sets.py`. |
 | - | `thats-all-fricks/` | Gary, Linda, Kyle, Doug (original, not High Frontier) | 90s sitcom parody; the laugh track is the villain. every reaction and effect is a real CC0 recording (`art/sfx/`); no on-screen sign. About 1:34. |
 
 ## Rules the owner set (do not relearn them)
@@ -185,6 +188,50 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 - `ffprobe` both outputs: same duration, audio and video starting at 0.
 - The audio cannot be listened to here: say so, and check cue times numerically
   (word times vs the frame where the gag starts).
+
+## Quality control (every cut, before sending)
+
+The owner caught every one of these by eye, after the video was sent: a vest that
+did not fill the torso, a shape under the vest, shirt showing at the strap, fingers
+pointing down, hands too big, a hat on wrong, stairs through a painting. Catch them
+first. Two passes:
+
+**1. Agent QC (you).** Render the key frames (`keys/keys.json`) in BOTH aspects and
+ZOOM IN: crop each character to about 300 px and look, part by part, against this list.
+Any fail is fixed before anyone else sees the cut.
+
+| Part | Looks right when |
+|---|---|
+| Outfit | Fills the body to every edge; prints tile the whole garment and wrap (squeeze toward the sides); no plain margin or second shape under an overlay; straps tuck under the sleeve cap at every arm angle; a V shows the shirt, not skin; hems and collars on the body, not floating. |
+| Head and hair | Hat or hair sits on the skull (a cap's brim and band read in this view); hair behind and in front in the right order; ears level. |
+| Face | Expression matches the line and the beat; mouth shape on the spoken sound; eyes and brows move apart from the mouth; nothing covers the face. |
+| Arms | Relaxed bends, no straight-stick arms, no backward elbows; forearm tapers into the wrist; arms behind stay behind. |
+| Hands | About 0.4 head long; the pose reads (a point leads with the index ON TOP of the fist, never the underside; finger guns the same); thumb bends the way a thumb can. |
+| Legs | Knees bend forward; seated thighs foreshorten toward the camera; no gap at the hip. |
+| Feet | On the floor (or the seat line) with a contact shadow; not sinking, not floating; toes point the right way. |
+| Scene | Props stand clear of walls and each other; stairs, windows and doors read; the subtitle clears faces and props; the 9:16 window frames the speaker. |
+
+**2. Director's review page.** `node tools/animatic/qc.cjs <episode>` (a server on 8137
+from the repo root, after `build.sh`) renders every key frame at 16:9 and 9:16, records
+each character's head / outfit / arms / hands / legs / feet boxes from the kit's
+`data-part` tags (`anim.js#person` wraps each puppet in `data-who="<NAME>"`; add that to
+any new episode), and writes `<episode>/qc/` (git-ignored): `index.html`
+(`tools/animatic/qc-template.html` with the data inlined), the frames and both cuts.
+Publish it as an Artifact, the frames and videos as `files`, with
+`capabilities: { db: {}, user: {}, downloads: true }`. On it the director:
+- watches either cut, jumping to any panel;
+- zooms any frame (wheel, pinch, drag, double-click), or clicks a character's Head /
+  Outfit / Arms / Hands / Legs / Feet chip (or a checklist row) to fly to that part;
+- marks each part OK or Fix with a note, per character per panel, plus the scene
+  (set, staging, lip sync, subtitles), and approves the panel or sends it back;
+- rates the whole cut 1 to 5 on timing, comedy, story, characters, writing, sounds
+  human (not AI-written), audio and visuals, and gives the verdict (ship, fix, rework).
+
+Read the marks back with `ArtifactData` `list` on collection `qc` (doc `p<n>` per panel:
+`items["GARY.hands"] = {v: "ok"|"fix", note}`, `verdict`, `note`; doc `review`: `cats`,
+`verdict`, `note`). Every Fix is a task for the next cut, and each one that is a lesson
+goes into this skill or the character-kit skill. Republishing to the same URL keeps
+the marks.
 
 ## Laugh track and sound rules (owner)
 

@@ -17,3 +17,4 @@ __pycache__/
 tools/animatic/*/aud/
 tools/animatic/*/keys/*.jpg
 tools/animatic/*/keys/v/
+tools/animatic/*/qc/

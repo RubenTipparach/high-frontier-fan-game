@@ -78,7 +78,7 @@ function person(who, t, o = {}) {
   if (o.arms) p = o.arms(sk, p, h);
   const J = fk(sk, p).joints;
   // shading is a shader over the whole figure (owner), never per piece
-  return { svg: `<g filter="url(#figshade)">${drawCutout({ id: who + (o.id || ''), look, pose: p })}</g>`, J, h };
+  return { svg: `<g filter="url(#figshade)" data-who="${who}">${drawCutout({ id: who + (o.id || ''), look, pose: p })}</g>`, J, h };
 }
 // gestures (positive degrees turn clockwise; ...L is the arm on screen right)
 const G = {
@@ -214,7 +214,7 @@ function intro(t) {
       k = person('KYLE', T, { x: px, foot: py + ROOT_TO_SOLE * h + 0.1 * h, h, face: 'grin', still: true, lean: 34, rot: { ...G.cheer, thighL: 20, shinL: -50, thighR: 30, shinR: -40 } });
     } else {
       const land = clamp((tf - 0.45) / 0.15);
-      k = person('KYLE', T, { x: r1[0] + 14 * land, d: 2.7, face: 'smirk', still: true, hands: { L: 'point', R: 'point' }, rot: land > 0.6 ? G.guns : G.cheer, bob: (1 - land) * -3 });
+      k = person('KYLE', T, { x: r1[0] + 14 * land, d: 2.7, face: 'smirk', still: true, hands: { L: 'pointSide', R: 'pointSide' }, rot: land > 0.6 ? G.guns : G.cheer, bob: (1 - land) * -3 });
     }
     return { plate: 'living', cam: [1.7, r1[0] + 30, 82], svg: k.svg, hud: nameCard('Kyle Frick', card), frozen };
   }
@@ -335,7 +335,7 @@ const PANELS = {
     const g = person('GARY', tf, { x: X.GARY + 14, d: D.GARY + 0.4, face: wide ? 'grin' : 'neutral', hands: { L: wide ? 'wave' : 'relaxed' }, rot: wide ? { upperL: -140, foreL: -20 } : {} });
     if (!wide) return { plate: 'wreck', cam: [3.0, X.GARY + 14, 86], svg: g.svg };
     const l = person('LINDA', tf, { x: 178, d: 1.8, face: 'grin', hands: { R: 'wave' }, rot: G.wave });
-    const ky = person('KYLE', tf, { x: 236, d: 2.4, face: 'grin', hands: { L: 'point', R: 'point' }, rot: G.guns });
+    const ky = person('KYLE', tf, { x: 236, d: 2.4, face: 'grin', hands: { L: 'pointSide', R: 'pointSide' }, rot: G.guns });
     const dg = person('DOUG', tf, { x: 74, d: 2.4, face: 'grin', hands: { L: 'thumb', R: 'hold' }, rot: { ...G.thumb, upperR: 20, foreR: 20 } });
     const svg = ky.svg + shadowOf(g, D.GARY + 0.4) + g.svg + shadowOf(dg, 2.4) + dg.svg + suitcase(dg.J.wrR[0] - 1, dg.J.wrR[1] + 8, dg.h / 10) + shadowOf(l, 1.8) + l.svg;
     return { plate: 'wreck', cam: [1.0, 160, 90], svg, frozen: t >= ENDS.freeze };

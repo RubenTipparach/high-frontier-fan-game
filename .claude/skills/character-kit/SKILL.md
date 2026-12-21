@@ -246,6 +246,11 @@ page with Playwright (`NODE_PATH=$(npm root -g)`) and screenshot it.
 
 ## Checks before showing anyone
 
+- Run the body-part checklist in the animatic skill's "Quality control" (outfit,
+  head and hair, face, arms, hands, legs, feet), zoomed to about 300 px per figure,
+  on a rest pose AND on raised-arm, pointing and seated poses: most faults the owner
+  found only showed in a pose (a point upside down, a strap showing with the arm up).
+
 - Render the kit sheet and at least three posed figures, and look: no seam or
   notch at any joint at any angle, no part floating free, arms behind are behind.
 - Proportions on the guide: render the proportion overlay and check wrist at the
