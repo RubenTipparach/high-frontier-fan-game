@@ -26,3 +26,10 @@ for v in en/en_GB/northern_english_male/medium/en_GB-northern_english_male-mediu
   [ -s "$b.onnx.json" ] || curl -sSL -o "$b.onnx.json" "https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.onnx.json"
 done
 "$C/venv/bin/python" -c "import bpy, piper, numpy, faster_whisper; print('animatic env ok, Blender', bpy.app.version_string)"
+
+# Kokoro-82M: the realistic voices (good-cop-sad-cop onward), in its own venv
+cd "$(cd "$(dirname "$0")" && pwd)/.cache"
+[ -x vkok/bin/python ] || { python3 -m venv vkok && vkok/bin/pip -q install kokoro-onnx soundfile; }
+mkdir -p kokoro
+[ -s kokoro/model.onnx ] || curl -sSL -o kokoro/model.onnx https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model.onnx
+[ -s kokoro/voices.bin ] || curl -sSL -o kokoro/voices.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin

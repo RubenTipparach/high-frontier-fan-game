@@ -15,7 +15,7 @@ SETS=0; ONLY=""
 while [ $# -gt 0 ]; do case "$1" in --sets) SETS=1 ;; --only) ONLY="$2"; shift ;; esac; shift; done
 [ -x "$PY" ] || "$HERE/setup.sh"
 
-if [ $SETS = 1 ] || ! ls "$EP"/sets/*.jpg >/dev/null 2>&1; then   # any rendered set means skip
+if [ -f "$EP/render_sets.py" ] && { [ $SETS = 1 ] || ! ls "$EP"/sets/*.jpg >/dev/null 2>&1; }; then   # flat-drawn episodes have none; any rendered set means skip
   "$PY" "$EP/render_sets.py" "$EP/sets"
 fi
 # sets ported from Pale-Blue-Dot's station mockup (station/README in the skill)
@@ -24,7 +24,8 @@ if [ -f "$EP/station/shots.json" ]; then
     if [ $SETS = 1 ] || [ ! -s "$EP/sets/$n.jpg" ]; then "$HERE/station/sets.sh" "$EP" "$n"; fi
   done
 fi
-"$PY" "$EP/voices.py"
+VPY="$PY"; grep -q kokoro_onnx "$EP/voices.py" && VPY="$HERE/.cache/vkok/bin/python"   # the realistic voices have their own env
+"$VPY" "$EP/voices.py"
 "$PY" "$EP/align.py"
 "$PY" "$EP/lipsync.py"
 "$PY" "$EP/mix.py"

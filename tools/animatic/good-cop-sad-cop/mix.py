@@ -2,8 +2,7 @@
 # tools/music/render.sh) and the scratch VO, placed by the cues in schedule.json.
 # The gag is in the mix: the walking police bed stops dead every time Ray
 # overshares, a lone sax takes the room, and the bed comes back with business.
-# Effects are NOT in yet: they must be real CC0 recordings (art/sfx/, credits
-# there), fetched for the animatic. Writes track.wav and ends.json {end}.
+# Effects are real CC0 recordings (art/sfx/, credits there). Writes track.wav and ends.json {end}.
 #   python3 mix.py [--music-only]
 import json, os, subprocess, sys, wave
 import numpy as np
@@ -34,7 +33,7 @@ def sax(t, bar, bars, gain=SAX, until=None):
     d = bars * BAR + 0.9
     if until: d = min(d, until - t)
     cue('lament', t, d, gain, bar * BAR, 0.01, 0.7)
-cue('alley', 0, 11.43, 0.5, 0, 0.6, 0.12); sax(C['sad1'], 0, 1.3)
+cue('alley', 0, C['title'] - 0.4, 0.5, 0, 0.6, 0.12); sax(C['sad1'], 0, 1.3)
 cue('theme', C['title'], 7.6, 0.95, 0, 0.0, 1.4)
 walk(P[3]['start'] + 0.4, C['beat3b']); sax(C['sad2'] - 0.2, 2, 1, until=P[4]['start'] + 0.2)
 walk(P[4]['start'], C['sit'] + 0.1); sax(C['sad3'] - 0.6, 4, 3.4, until=P[5]['start'] + 0.1)
@@ -53,13 +52,34 @@ for l in S['lines']:
     x = np.interp(np.arange(0, len(x), sr / SR), np.arange(len(x)), x)
     body = x[np.abs(x) > 0.02]; x *= 0.15 / (np.sqrt((body ** 2).mean()) + 1e-9)     # every voice at one level
     i = int(l['t'] * SR); j = min(N, i + len(x)); voice[i:j] += x[:j - i, None]
+# effects: a real recording per named moment, peak-levelled
+sfxb = np.zeros((N, 2))
+def sfx(name, t, peak, d=None, fin=0.0, fout=0.05):
+    x = load(os.path.join(HERE, 'art', 'sfx', name + '.mp3'))
+    if d: x = np.tile(x, (int(np.ceil(d * SR / len(x))), 1))[:int(d * SR)].copy()
+    x = x / (np.abs(x).max() + 1e-9) * peak
+    a, b = min(len(x), int(fin * SR)), min(len(x), int(fout * SR))
+    if a: x[:a] *= np.linspace(0, 1, a)[:, None]
+    if b: x[-b:] *= np.linspace(1, 0, b)[:, None]
+    i = int(t * SR); j = min(N, i + len(x)); sfxb[i:j] += x[:j - i]
+sfx('rain', 0, 0.17, C['title'], 0.5, 0.15); sfx('siren', 0.2, 0.12)
+sfx('type', 0.5, 0.2, 0.95); sfx('type', C['title'] + 2.4, 0.32, 2.2)
+sfx('type', P[3]['start'] + 0.1, 0.2, 0.85); sfx('type', P[5]['start'] + 0.05, 0.18, 0.55)
+sfx('slap', C['slap'] - 0.05, 0.75); sfx('chair', C['sit'] + 0.1, 0.3); sfx('sip', C['sip'] + 0.02, 0.45)
+sfx('chair', line('Okay. I did it.')['t'] + 1.75, 0.22)
+sfx('pen', C['write'], 0.3, 2.5); sfx('slide', C['slide'] + 0.05, 0.35); sfx('pages', C['read'] + 0.1, 0.3)
+sfx('lamp', C['lamp'] + 0.3, 0.32); sfx('click', C['lamp'] + 0.95, 0.3)
+sfx('clock', C['clock'] - 0.1, 0.42, line("And that's our time")['t'] - C['clock'] + 0.1, 0.02, 0.1)
+sfx('cuffs', C['cuffs'] + 0.1, 0.32); sfx('door', C['door'], 0.4); sfx('slide2', C['tissues'], 0.35)
+# the room itself: the wall clock, barely there, so a dead stop is a silence and not a dropout
+sfx('clock', P[3]['start'], 0.035, C['clock'] - 0.1 - P[3]['start'], 0.3, 0.05); sfx('clock', line("And that's our time")['t'], 0.035, S['end'] - line("And that's our time")['t'])
 # the music ducks 11 dB under a line, 120 ms in and 350 ms out
 e = np.abs(voice[:, 0]) > 0.01; duck = np.zeros(N // 441 + 1)
 for k in range(len(duck)): duck[k] = e[k * 441:(k + 1) * 441].any()
 g, cur = np.zeros(len(duck)), 0.0
 for k, v in enumerate(duck): cur += (v - cur) * (0.12 if v > cur else 0.03); g[k] = cur
 gain = 10 ** (-11 * np.interp(np.arange(N) / 441, np.arange(len(g)), g) / 20)
-mix = music * gain[:, None] + (0 if '--music-only' in sys.argv else voice)
+mix = music * gain[:, None] + (0 if '--music-only' in sys.argv else voice + sfxb)
 mix = np.tanh(mix * 1.15) ; mix /= max(1.0, np.abs(mix).max() / 0.92)
 with wave.open(os.path.join(HERE, 'track.wav'), 'w') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())

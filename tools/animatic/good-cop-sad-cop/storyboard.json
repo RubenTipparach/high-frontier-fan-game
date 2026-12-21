@@ -3,9 +3,9 @@
  "episode": "An original short. A procedural cop drama, played completely straight.",
  "logline": "Denise killed a man and would like to confess. Detective Ray Mullen would like to talk about his divorce. By the end of the session she is running it.",
  "search": "Storyboard for a short animated cop-drama parody with paper cut-out puppets on flat drawn noir sets: one frame per panel on a timing strip with a playable voice and music track, plus shot, action, dialogue, sound and voice notes, cast cards and a sound palette. Laid out like a studio's storyboard sheet.",
- "ready": "Timings come from the scratch voices, and every frame is drawn by the episode's own code. The sets are flat drawings for now: 3D sets wait until the shots are approved. Approve, or call out panel numbers.",
+ "ready": "Every frame here is drawn by the episode's own code, on the final voices' timing.",
  "audio": "track.mp3",
- "audio_note": "Scratch voices and the score, on the board's timing. Sound effects are not in yet.",
+ "audio_note": "The full mix: voices, score and effects.",
  "panels": {
   "1": {
    "kind": "est",
@@ -93,7 +93,7 @@
     "The good cop and the sad cop. Never jokes, never notices.",
     "Voice: recast. Low, tired, every word clear."
    ],
-   "frame": 208,
+   "frame": 211,
    "crop": [
     380,
     40,
@@ -108,7 +108,7 @@
     "Did it, and wants to say so. Turns out to be an excellent listener.",
     "Voice: calm, exact."
    ],
-   "frame": 554,
+   "frame": 581,
    "crop": [
     560,
     100,
@@ -123,7 +123,7 @@
     "Ray's partner. Has heard about Carol.",
     "Voice: flat."
    ],
-   "frame": 267,
+   "frame": 282,
    "crop": [
     400,
     120,
@@ -138,7 +138,7 @@
     "First week. Still thinks there is a plan.",
     "Voice: young, eager."
    ],
-   "frame": 1160,
+   "frame": 1152,
    "crop": [
     240,
     220,
@@ -165,7 +165,7 @@
    "A slow D minor noir tune built on the same three notes as Ray's sax."
   ],
   [
-   "Effects, to come",
+   "Effects",
    "Rain, siren, photo slap, chair, sip, pen, paper, lamp, clock, cuffs, door, typewriter. All real CC0 recordings."
   ]
  ]

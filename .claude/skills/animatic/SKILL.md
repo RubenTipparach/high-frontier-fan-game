@@ -103,12 +103,13 @@ with `storyboard.py`; publish it as an Artifact for sign-off.
 | 1 | `return-to-office/` | Duke (Botany Bay Convicts), Anselm (Vatican Observers) | Return-to-office email at Neptune. 1:16. |
 | 2 | (dropped) | Vee, Malcolm | Livestreamed Secret Santa. Owner 2026-12-21: "secret santa sucks". Removed from the branch (it is in git history); only its curved station sets survive as `station/curved_room_sets.py`. |
 | - | `thats-all-fricks/` | Gary, Linda, Kyle, Doug (original, not High Frontier) | 90s sitcom parody; the laugh track is the villain. every reaction and effect is a real CC0 recording (`art/sfx/`); no on-screen sign. About 1:34. |
-- **Good Cop, Sad Cop** (`tools/animatic/good-cop-sad-cop/`, storyboard 2026-12-21, waiting for the
-  owner): a cop who overshares to suspects. Sets are flat SVG inside `anim.js` (owner: "no 3d renders
+- **Good Cop, Sad Cop** (`tools/animatic/good-cop-sad-cop/`, full video 2026-12-21, 1:51): a cop who overshares to suspects. Sets are flat SVG inside `anim.js` (owner: "no 3d renders
   yet"); a Blender plate can replace one set function at a time once the shots are approved.
   `voices.py` mixes lines with named CUEs, so a sound and its picture share one time. The score is
   Strudel through LMMS (skill `music-authoring`), placed by `mix.py`. Storyboards can carry a playable
-  track (`audio` in storyboard.json). Real CC0 effects still to fetch.
+  track (`audio` in storyboard.json). Effects are real CC0 recordings
+  (`art/sfx/CREDITS.md`). When timings move, the frame numbers in `keys/keys.json` AND the cast
+  `frame`s in `storyboard.json` both have to follow.
 
 ## Rules the owner set (do not relearn them)
 
@@ -274,3 +275,19 @@ the marks.
   whisper transcript, then cut 280 Hz, lift 3 kHz, compress, and duck the music about 11 dB.
 - Check the mix for dead seconds: a cue looked up by its words can find an earlier line that
   contains the same words ("I did it.").
+
+## Realistic voices (owner, 2026-12-21: "can you use realistic voices?")
+
+- **Kokoro-82M** (Apache-2.0, `.cache/vkok`, CPU, about real time) replaces Piper from
+  good-cop-sad-cop on; the owner picked `am_onyx` at 0.88 for Ray by ear out of four. Send a
+  short audition of the same lines per lead and let the owner choose.
+- **Chatterbox** (MIT) acts a line with an exaggeration dial, about 10 s of CPU per second of
+  speech, from a reference clip. Only use synthetic references (a Kokoro line). Never clone a
+  real person.
+- Transcribe every single line with whisper before a full render. Fix a mushy word with
+  punctuation or speed ("With, silence." / "Three, pages."), not with EQ.
+- Commas and full stops are the acting: a comma before the punch word is a beat.
+- `build.sh` picks the right venv, and episodes with sets drawn in code need no render_sets.py.
+- Quiet room tone (the wall clock at 0.035 peak) under the interview, so a dead stop in the
+  music reads as silence and not as a dropout.
+

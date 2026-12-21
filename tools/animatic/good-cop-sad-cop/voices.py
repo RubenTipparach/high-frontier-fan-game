@@ -1,24 +1,22 @@
-# Scratch VO for "Good Cop, Sad Cop": one wav per line with Piper. Writes vo/*.wav
+# Scratch VO for "Good Cop, Sad Cop": one wav per line with Kokoro-82M (Apache-2.0, runs on
+# the CPU, far more human than Piper). Run it with .cache/vkok/bin/python. Writes vo/*.wav
 # and schedule.json: lines, panels, and cues (named moments with a time: a photo
 # slap, a sax phrase) that mix.py and anim.js both read, so a sound and its
 # picture always share one number.
 import json, os, subprocess, wave
+import soundfile as sf
+from kokoro_onnx import Kokoro
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, '..', '.cache')
-V = os.path.join(CACHE, 'voices')
-PIPER = os.path.join(CACHE, 'venv', 'bin', 'piper')
 VO = os.path.join(HERE, 'vo'); os.makedirs(VO, exist_ok=True)
-v = lambda n: os.path.join(V, f'en_US-{n}-medium.onnx')
-# model, length scale (bigger = slower), pitch (below 1 = deeper, same length)
+# Kokoro voice, speed. Ray is the owner's pick of four realistic voices ("D", 2026-12-21).
 VOICE = {
-    # Ray was norman pitched down to 0.90: atmospheric, and nobody could make out a word
-    # (owner: "hard to hear"). Clearest of eight in an audition over the score.
-    'RAY': (v('hfc_male'), 1.1, 0.94),       # tired, sincere
-    'OKAFOR': (v('ryan'), 0.98, 0.95),       # flat, has seen this before
-    'DENISE': (v('hfc_female'), 1.0, 1.0),   # an accountant, calm
-    'ROOKIE': (v('bryce'), 0.95, 1.06),      # first week
-    'SUSPECT': (v('john'), 0.92, 1.0),
+    'RAY': ('am_onyx', 0.88),        # deep, tired, sincere
+    'OKAFOR': ('am_fenrir', 0.95),   # flat, has seen this before
+    'DENISE': ('af_kore', 0.86),     # an accountant, calm
+    'ROOKIE': ('am_puck', 1.0),      # first week
+    'SUSPECT': ('am_adam', 0.95),
 }
 # Panels: (minimum length, lead-in, tail, items). An item is a line (speaker,
 # subtitle, spoken) or a cue ('CUE', name, hold): it happens now, and the next
@@ -44,7 +42,7 @@ PANELS = [
                      ('CUE', 'sad2', 2.4)]),
     # 4 Tuesday night
     (3.0, 0.3, 0.3, [('RAY', 'Where were you Tuesday night?', 'Where were you Tuesday night?'),
-                     ('DENISE', 'Home. Alone.', 'Home. Alone.'),
+                     ('DENISE', 'Home. Alone.', 'Home, alone.'),
                      ('CUE', 'sit', 1.0),
                      ('RAY', 'Alone.', 'Alone.'),
                      ('CUE', 'sad3', 1.1),
@@ -59,13 +57,13 @@ PANELS = [
                      ('CUE', 'sip', 0.8),
                      ('OKAFOR', "It's a divorce.", "It's a divorce.")]),
     # 6 the confession
-    (3.0, 0.5, 0.2, [('DENISE', 'Okay. I did it. I killed a man.', 'Okay. I did it. I killed a man.'),
+    (3.0, 0.5, 0.2, [('DENISE', 'Okay. I did it. I killed a man.', 'Okay... I did it. ... I killed a man.'),
                      ('CUE', 'sting', 1.3),
                      ('RAY', 'I killed a marriage.', 'I killed a marriage.'),
                      ('CUE', 'beat6', 0.4),
                      ('DENISE', 'With a wrench!', 'With a wrench!'),
                      ('CUE', 'beat6b', 0.45),
-                     ('RAY', 'With silence.', 'With silence.'),
+                     ('RAY', 'With silence.', 'With, silence.'),
                      ('CUE', 'sad4', 2.2)]),
     # 7 the lawyer
     (3.0, 0.3, 0.9, [('DENISE', 'I want a lawyer.', 'I want a lawyer.'),
@@ -73,7 +71,7 @@ PANELS = [
                      ('RAY', "That's what Carol said.", "That's what Carol said.")]),
     # 8 three pages
     (3.0, 0.2, 0.9, [('CUE', 'write', 2.6), ('CUE', 'slide', 0.8), ('CUE', 'read', 1.9),
-                     ('RAY', 'Three pages.', 'Three pages.'),
+                     ('RAY', 'Three pages.', 'Three, pages.'),
                      ('CUE', 'beat8', 0.6),
                      ('RAY', "And you never once asked how I'M doing.", "And you never once asked, how I'm doing.")]),
     # 9 the lamp
@@ -97,18 +95,16 @@ PANELS = [
                      ('CUE', 'credits', 0.3)]),
 ]
 GAP = 0.2
-# Clarity: cut the rumble and the boxy 280 Hz, lift the consonants, even out the level.
-# A low voice under a sax and a bass is lost without it.
-CLEAR = {'RAY': 'highpass=f=90,equalizer=f=280:t=q:w=1:g=-3,equalizer=f=3000:t=q:w=0.9:g=5,acompressor=threshold=-24dB:ratio=3:attack=8:release=120:makeup=2',
-         'OKAFOR': 'highpass=f=80,equalizer=f=3000:t=q:w=0.9:g=3'}
+# a touch of presence so a deep voice stays clear over a sax and a bass; the voice itself is left alone
+CLEAR = 'highpass=f=70,equalizer=f=3000:t=q:w=0.9:g=2'
+K = Kokoro(os.path.join(CACHE, 'kokoro', 'model.onnx'), os.path.join(CACHE, 'kokoro', 'voices.bin'))
 
 def say(i, who, text):
-    model, scale, pitch = VOICE[who]
+    name, speed = VOICE[who]
     raw, out = os.path.join(VO, 'raw.wav'), os.path.join(VO, f'{i:02d}{who[0].lower()}.wav')
-    subprocess.run([PIPER, '-m', model, '--length-scale', f'{scale * pitch:.3f}', '-f', raw], input=text.encode(), check=True, capture_output=True)
-    with wave.open(raw) as w: sr = w.getframerate()
-    # deeper or higher by playing slower or faster; the length scale above cancels the change in speed
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-af', f'asetrate={int(sr * pitch)},aresample={sr}' + (',' + CLEAR[who] if who in CLEAR else ''), '-ar', str(sr), out], check=True)
+    x, sr = K.create(text, voice=name, speed=speed)
+    sf.write(raw, x, sr)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-af', CLEAR, '-c:a', 'pcm_s16le', '-ar', str(sr), out], check=True)
     os.remove(raw)
     with wave.open(out) as w: return out, w.getnframes() / w.getframerate()
 
