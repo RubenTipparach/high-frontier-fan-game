@@ -149,7 +149,7 @@ export function renderDetailTrack(host, { dryMass = 1, wetMass = 1 } = {}) {
       + `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="6.6" fill="#0b1220" stroke="#38bdf8" stroke-width="1"/>`
       + `<text x="${mx.toFixed(1)}" y="${(my + 2.4).toFixed(1)}" font-size="7" font-weight="800" text-anchor="middle" fill="#bae6fd">${n}</text></g>`);
   }
-  // chits: DRY + WET, snapped to nearest node
+  // chits: DRY + WET, snapped DOWN to the node at or below their mass
   const chit = (mass, fillCol, label) => {
     const node = nearestNode(mass);
     if (!node) return;
