@@ -128,7 +128,7 @@ import { futureGoalForCard, checkFutureGoal, CENTAUR_SITE_IDS, GREEK_CAMP_IDS, T
 // M2 Colonist powers (FINAO halved etc.) - the same flags the engine reads.
 import { colonistPower } from '../../data/colonist-abilities.js';
 import { openBernalStackModal, openBernalFuelTank } from './bernal-modal.js';
-import { initContractsUi, closeContractsPanel, contractSpaceName, contractsBeforeEndTurn, setContractAuctionMinimized, refreshContractsUi, abandonBlock, contractFeeDue, payContractFee, abandonContract, timepieceBadge, renderContractAuctionStep, openCompletedContracts, openBankTab, openAugmentWizard, firstAugmentShape } from './contracts-ui.js';
+import { initContractsUi, closeContractsPanel, contractSpaceName, contractsBeforeEndTurn, setContractAuctionMinimized, refreshContractsUi, abandonBlock, contractFeeDue, payContractFee, abandonContract, timepieceBadge, renderContractAuctionStep, canStartContractAuction, openCompletedContracts, openBankTab, openAugmentWizard, firstAugmentShape } from './contracts-ui.js';
 import { starshipHexSvg, starshipTokenSvg } from './starship-chit.js';
 import { getBernalSprite } from './bernal-sprite.js';
 import { fuelTankCylinderMarkup, fuelTransferSectionMarkup } from './fuel-tank-view.js';
@@ -1127,6 +1127,7 @@ function applySnapshot(snapshot, seq) {
   renderOnlineAuction(snapshot.auction);
   // M4: the Contracts tag / panel and the contract auction overlay.
   refreshContractsUi();
+  maybeResumeContractStep();
   // Guided tutorial: when the acquire (second) auction closes with the won part
   // now in hand, drop the Card Market pane so the player lands on the board +
   // hand to boost it (on mobile the pane covers the boost button). Tutorial
@@ -7498,6 +7499,11 @@ function assemblyModalKey(e) {
   if (e.key === 'Escape' && _assemblyModalOpen && _assemblyMode === 'view') closeAssemblyModal();
 }
 function closeAssemblyModal() {
+  // Leaving the contract step with the auction still open is a decline: keep a
+  // refresh from bringing it back this turn (maybeResumeContractStep).
+  if (_assemblyMode === 'contract' && _online && _onlineSnapshot && _onlineSnapshot.m4) {
+    try { if (canStartContractAuction()) sessionStorage.setItem(CONTRACT_STEP_DECLINED, contractStepKey()); } catch { /* private mode */ }
+  }
   _assemblyModalOpen = false;
   _assemblyMin = false;
   _assemblyMode = 'view';
@@ -8260,6 +8266,31 @@ function commitFundraise() {
   submitOnlineOp(op);
   // The snapshot apply will refresh the modal in view mode (or it can be closed).
   closeAssemblyModal();
+}
+// A refresh (or a version reload) closes the Fundraise window, and the contract
+// auction can only be started from its last step - so a player who fundraised
+// and had not yet picked lost the auction (2026-12-28). When my turn shows a
+// Fundraise with the contract auction still open, reopen the window on that
+// step: once per turn, so "No auction" or closing it is never undone by the
+// next update.
+// A step the player closed ("No auction" or the X) is remembered per tab, so a
+// refresh after declining does not ask again.
+let _contractStepResumedFor = null;
+const CONTRACT_STEP_DECLINED = 'hf-contract-step-declined';
+function contractStepKey() {
+  const s = _onlineSnapshot;
+  return s ? `${_onlineGameId}:${s.round}:${s.turn}:${s.activeIndex}` : '';
+}
+function maybeResumeContractStep() {
+  const s = _onlineSnapshot;
+  if (!_online || _spectator || !s || !s.m4 || _onlineBusy) return;
+  if (!canStartContractAuction()) return;
+  const key = contractStepKey();
+  if (_contractStepResumedFor === key) return;
+  _contractStepResumedFor = key;
+  try { if (sessionStorage.getItem(CONTRACT_STEP_DECLINED) === key) return; } catch { /* private mode */ }
+  if (_assemblyModalOpen && _assemblyMode === 'contract') return;
+  openAssemblyModal('contract');
 }
 // The Fundraise's last step in M4: pick a contract deck to auction (or none).
 // Until the Fundraise lands the step waits; if no auction is possible the
