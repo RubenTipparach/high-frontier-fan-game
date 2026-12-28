@@ -1143,7 +1143,7 @@ function colonyDomeGlyph(promo, opts = {}) {
   // Letter / symbol sits low inside the dome body (dominant-baseline central +
   // text-anchor middle), a touch smaller so it reads as inside the dome.
   const inner = isPush
-    ? '<g transform="translate(0,2)" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M-4.5 -2.5 L0 2 L4.5 -2.5"/><path d="M-4.5 2.5 L0 7 L4.5 2.5"/></g>'
+    ? '<g transform="translate(0,2)" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M-4.5 2 L0 -2.5 L4.5 2"/><path d="M-4.5 7 L0 2.5 L4.5 7"/></g>'
     : colonySym
       ? `<text x="0" y="2.6" text-anchor="middle" dominant-baseline="central" font-size="12">${colonySym}</text>`
       : `<text x="0" y="3.6" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff" stroke="#0e3f4f" stroke-width="0.7" paint-order="stroke">${escapeText(letter)}</text>`;
