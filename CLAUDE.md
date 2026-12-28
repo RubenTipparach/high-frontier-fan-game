@@ -231,16 +231,16 @@ per room and carried into the game state as a boolean (`state.m0`,
   column, `createInitialState` -> `state.m2`, client `isM2()`/`setM2()` + tags)
   but adds NO decks (unlike M1's two Terawatt decks). Both flags are still fixed
   at room creation, default OFF, with no retroactive apply. **Rat Frontier is
-  behind `profileIsAdmin`; the M4 preview (below) is behind admin OR tester.**
-- **M4 (Exodus) - PREVIEW for admins AND playtesters (admin-only 2026-11-15;
-  opened to the tester list 2026-11-18).**
+  behind `profileIsAdmin`. M4 (below) is released to every host.**
+- **M4 (Exodus) - RELEASED to every host (owner 2026-12-28; admin-only
+  2026-11-15, admins and testers 2026-11-18).**
   `state.m4`, plumbed like `m2` (`lobbies.m4` column, `createInitialState` ->
   `state.m4`, client `isM4()` / `setM4()`, M4 lobby tag). The create and
-  settings routes only write it for `m4Allowed(req)` (server/index.js:
-  `profileIsAdmin` OR `isTester`); everyone else is forced to 0, and the
-  create-form / solo-wizard / room-settings rows show on the same admin-OR-tester
-  signal (`js/main.js#syncM4Rows`, `lobby.js#setM4Allowed`). The alpha-tester
-  banner names M4. Without M2, Parenthood (heart side 1) and the Promotion
+  settings routes read `body.m4` straight (the `m4Allowed` gate is gone), the
+  create-form / solo-wizard / room-settings rows show for everyone
+  (`js/main.js#syncM4Rows`), and the contract / Spacer card catalog shows in
+  every game's card library, as the previewers had it. The alpha-tester banner
+  is hidden: M4 was the last thing it named. Without M2, Parenthood (heart side 1) and the Promotion
   counts are unavailable (owner 2026-11-18). M4 REQUIRES M0 (4A1a) and forces it on: ticking M4 ticks and LOCKS the M0
   box (create form, solo setup, room settings; `lobby.js#lockM0ForM4`), and room
   settings cannot clear M0 while the room keeps M4. It combines with CEO
@@ -248,12 +248,12 @@ per room and carried into the game state as a boolean (`state.m0`,
   Altruism and V5 Hermes Fall (owner 2026-11-22), but not with V9 The Sirens
   (owner 2026-11-18) or the tutorial (`m4_no_variants`, on create AND room
   settings; `createInitialState` drops it the same way). M4 combines with M1
-  and with M2: M1 + M4 and M1 + M2 + M4 are open to the M4 previewers (owner
+  and with M2: M1 + M4 and M1 + M2 + M4 are open (owner
   2026-11-23, isotope monetization finished; `m4_no_m2` is gone). The 4E5c
   combined game (Interstellar) is out of scope. The
   M4 + M2 rules stay in the engine (with M2 a chit rides a Colonist and its marks
   go on that Colonist's slot), and the Spacer colonists show in the card library
-  for M4 previewers. Contracts whose destination needs a piece the game lacks (freighters, GW
+  for everyone. Contracts whose destination needs a piece the game lacks (freighters, GW
   thrusters, the isobank without M2, bodies not on our map) are dealt out of the
   decks (`data/contracts.js#faceUnplayable(face, {m1, m2})`; owner 2026-11-17).
   A contract naming a Bernal / Colony / Colonist plays on colony domes without
@@ -285,7 +285,6 @@ per room and carried into the game state as a boolean (`state.m0`,
   carries a timepiece badge ("N turns left") that opens the contract and where
   it is.
   Stages and the contract card-data columns: `docs/module-m4-plan.md`.
-  Releasing it later follows the checklist below.
 - **Promo crew (data/crew.js#PROMO_CREW) - RELEASED to every player
   (user 2026-11-14).** No admin check (the old `promo_crew_admin_only` is
   gone) and no blanket m0+m1+m2 gate: each face needs only the modules its OWN
@@ -340,9 +339,9 @@ worse, the reverse).
    means dropping the guard to a plain `body.<flag> ? 1 : 0`. The client control
    is only UI; this line is what decides. Leave `variantsAllowed` /
    `profileIsAdmin` / `isTester` in place if ANY sibling is still gated.
-   (No variant is gated today: Sirens, the last, released 2026-11-14 and took
-   `variantsAllowed` with it. M4 is the one module behind a gate:
-   `m4Allowed`, admins and testers.)
+   (Nothing is gated today: Sirens, the last variant, released 2026-11-14 and
+   took `variantsAllowed` with it; M4, the last gated module, released
+   2026-12-28 and took `m4Allowed` with it.)
 2. **Reveal the control, per entry, not per group.** `js/main.js#syncVariantRows`
    (variants) and `#setAdminModuleRows` (modules) hide their controls. Un-hide
    the released one UNCONDITIONALLY and keep the still-gated siblings on the

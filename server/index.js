@@ -333,10 +333,9 @@ function isTester(profile) {
   return !!db.prepare('SELECT 1 FROM testers WHERE discord_id = ?').get(acct.discord_id);
 }
 
-// M4 (Exodus) preview gate: admins and playtesters (user 2026-11-18).
-function m4Allowed(req) {
-  return profileIsAdmin(req.profile, req) || isTester(req.profile);
-}
+// M4 (Exodus) is RELEASED to every host (owner 2026-12-28); it was behind an
+// admin-or-tester gate (m4Allowed) from 2026-11-15. The create / settings
+// routes now read body.m4 straight.
 
 // Public: does this profile see tester-gated features (the same experimental
 // variants an admin already reaches)? Mirrors /rat-frontier/access exactly, one
@@ -1125,7 +1124,7 @@ app.post('/lobbies', requireProfile, (req, res) => {
   // anyone else's request is forced to 0 regardless of what the client sends. M4 requires M0 (4A1a), so it turns M0 on. It
   // combines with CEO Solitaire, Altruism and Hermes Fall, but not with The
   // Sirens or the tutorial: those are refused rather than quietly narrowed.
-  const m4 = (body.m4 && m4Allowed(req)) ? 1 : 0;
+  const m4 = body.m4 ? 1 : 0;
   if (m4) {
     // CEO Solitaire (V6, whose 4G rules are in), V4 Altruism and V5 Hermes Fall
     // play with M4 (owner 2026-11-22); The Sirens and the tutorial do not.
@@ -1134,7 +1133,7 @@ app.post('/lobbies', requireProfile, (req, res) => {
       return res.status(400).json({ error: 'm4_no_variants', detail: withVariant });
     }
     // M4 combines with M1 and with M2 (owner 2026-11-23: isotope monetization
-    // is finished, M1 + M2 + M4 and M1 + M4 open to the M4 previewers).
+    // is finished, M1 + M2 + M4 and M1 + M4 are open).
     m0 = 1;
   }
   // A room runs AT MOST ONE variant (see VARIANT_KEYS). Rejected rather than
@@ -1765,7 +1764,7 @@ app.post('/lobbies/:id/settings', requireProfile, (req, res) => {
   // host editing an unrelated setting is never stranded by a stale tick.
   const allowM0 = !lobby.sirens && !(lobby.hermes && hermesSeats > 1);
   // M4 requires M0 (4A1a): while the room keeps M4, M0 cannot be switched off.
-  const keepsM4 = (body.m4 !== undefined && m4Allowed(req)) ? !!body.m4 : !!lobby.m4;
+  const keepsM4 = (body.m4 !== undefined) ? !!body.m4 : !!lobby.m4;
   if (body.m0 !== undefined) { sets.push('m0 = ?'); args.push(((body.m0 || keepsM4) && allowM0) ? 1 : 0); }
   else if (!allowM0) {
     // The host did not touch M0, but the seat count they just raised has taken
@@ -1778,7 +1777,7 @@ app.post('/lobbies/:id/settings', requireProfile, (req, res) => {
   // M2 is released (v1.3.0): any host may toggle it pre-start (a ceoSolo room may
   // carry it too - Futures in solo).
   // M4 combines with M1 and M2 (owner 2026-11-23).
-  const m4After = (body.m4 !== undefined && m4Allowed(req)) ? !!body.m4 : !!lobby.m4;
+  const m4After = (body.m4 !== undefined) ? !!body.m4 : !!lobby.m4;
   // M4 does not combine with The Sirens (owner 2026-11-18) or the tutorial;
   // CEO Solitaire, Altruism and Hermes Fall are fine (owner 2026-11-22). The
   // same refusal the create route gives.
@@ -1788,7 +1787,7 @@ app.post('/lobbies/:id/settings', requireProfile, (req, res) => {
   if (body.m2 !== undefined) { sets.push('m2 = ?'); args.push(body.m2 ? 1 : 0); }
   // M4 is a preview for admins and playtesters: anyone else's toggle is ignored.
   // Turning it on also turns M0 on (M4 requires it, 4A1a).
-  if (body.m4 !== undefined && m4Allowed(req)) {
+  if (body.m4 !== undefined) {
     sets.push('m4 = ?'); args.push(body.m4 ? 1 : 0);
     if (body.m4 && body.m0 === undefined) { sets.push('m0 = ?'); args.push(1); }
   }
