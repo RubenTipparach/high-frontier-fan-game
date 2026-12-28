@@ -20,6 +20,13 @@
 !js
 !assets
 !css
+# The client build (server/Dockerfile stage 1): its entry page, the build
+# script and its one dependency (esbuild).
+!index.html
+!404.html
+!package.json
+!package-lock.json
+!scripts/build.mjs
 
 # Re-exclude things that live under the allowed dirs but must not ship.
 # Drop the parts of the planner submodule that aren't needed at runtime

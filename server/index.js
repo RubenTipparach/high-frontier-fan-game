@@ -12,7 +12,7 @@ import express from 'express';
 import cors from 'cors';
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -179,6 +179,32 @@ for (const dir of ['js', 'data', 'assets', 'vendor', 'css']) {
   app.use('/' + dir, express.static(resolve(REPO_ROOT, dir), { fallthrough: true, maxAge: '5m' }));
 }
 
+// The player-facing CLIENT, served from this same origin (owner 2026-12-12:
+// migrate hosting from GitHub Pages to Fly). server/Dockerfile builds it with
+// scripts/build.mjs into /app/dist. Hashed bundles never change, so they cache
+// for a year; index.html / 404.html / version.json must always be re-fetched or
+// a deploy would not reach open tabs (version-check.js reads version.json).
+// Room / sandbox deep links get 404.html, the same bounce-to-root page GitHub
+// Pages serves for them, so room routing works unchanged. Absent in local dev
+// (no build), where the raw source is served by python -m http.server instead.
+const DIST = resolve(REPO_ROOT, 'dist');
+if (existsSync(resolve(DIST, 'index.html'))) {
+  const noCache = (res) => res.setHeader('Cache-Control', 'no-cache');
+  app.use(express.static(DIST, {
+    index: false,
+    fallthrough: true,
+    setHeaders(res, file) {
+      if (/-[A-Z0-9]{8}\.(js|css)(\.map)?$/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      else if (/\.(html|json)$/.test(file) && !/[\\/](data|vendor)[\\/]/.test(file)) noCache(res);
+      else res.setHeader('Cache-Control', 'public, max-age=300');
+    },
+  }));
+  app.get('/', (_req, res) => { noCache(res); res.sendFile(resolve(DIST, 'index.html')); });
+  app.get(['/room/:code', '/sandbox', '/sandbox/:id', '/lobby', '/rat-frontier'], (_req, res) => {
+    noCache(res); res.sendFile(resolve(DIST, '404.html'));
+  });
+}
+
 // ----- Rate limit (in-memory, per process) -----
 
 const RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -307,10 +333,9 @@ function isTester(profile) {
   return !!db.prepare('SELECT 1 FROM testers WHERE discord_id = ?').get(acct.discord_id);
 }
 
-// M4 (Exodus) preview gate: admins and playtesters (user 2026-11-18).
-function m4Allowed(req) {
-  return profileIsAdmin(req.profile, req) || isTester(req.profile);
-}
+// M4 (Exodus) is RELEASED to every host (owner 2026-12-28); it was behind an
+// admin-or-tester gate (m4Allowed) from 2026-11-15. The create / settings
+// routes now read body.m4 straight.
 
 // Public: does this profile see tester-gated features (the same experimental
 // variants an admin already reaches)? Mirrors /rat-frontier/access exactly, one
@@ -521,10 +546,10 @@ function requireAdminEdit(req, res, next) {
   return res.status(403).json({ error: tok ? 'read_only_token' : 'admin_auth_required' });
 }
 
-// Public game URL (GitHub Pages). Surfaced on the admin login / notice
-// pages so a player who wandered into the admin portal has a one-tap way
-// back to the game.
-const GAME_URL = 'https://rubentipparach.github.io/high-frontier-fan-game/';
+// Public game URL (served from this Fly app since 2026-12-12; the old GitHub
+// Pages address forwards here). Surfaced on the admin login / notice pages so
+// a player who wandered into the admin portal has a one-tap way back.
+const GAME_URL = 'https://high-frontier-fan-game.fly.dev/';
 
 // Minimal styled HTML page (login screen + error notices), matching the
 // OAuth callback's look.
@@ -1099,7 +1124,7 @@ app.post('/lobbies', requireProfile, (req, res) => {
   // anyone else's request is forced to 0 regardless of what the client sends. M4 requires M0 (4A1a), so it turns M0 on. It
   // combines with CEO Solitaire, Altruism and Hermes Fall, but not with The
   // Sirens or the tutorial: those are refused rather than quietly narrowed.
-  const m4 = (body.m4 && m4Allowed(req)) ? 1 : 0;
+  const m4 = body.m4 ? 1 : 0;
   if (m4) {
     // CEO Solitaire (V6, whose 4G rules are in), V4 Altruism and V5 Hermes Fall
     // play with M4 (owner 2026-11-22); The Sirens and the tutorial do not.
@@ -1108,7 +1133,7 @@ app.post('/lobbies', requireProfile, (req, res) => {
       return res.status(400).json({ error: 'm4_no_variants', detail: withVariant });
     }
     // M4 combines with M1 and with M2 (owner 2026-11-23: isotope monetization
-    // is finished, M1 + M2 + M4 and M1 + M4 open to the M4 previewers).
+    // is finished, M1 + M2 + M4 and M1 + M4 are open).
     m0 = 1;
   }
   // A room runs AT MOST ONE variant (see VARIANT_KEYS). Rejected rather than
@@ -1739,7 +1764,7 @@ app.post('/lobbies/:id/settings', requireProfile, (req, res) => {
   // host editing an unrelated setting is never stranded by a stale tick.
   const allowM0 = !lobby.sirens && !(lobby.hermes && hermesSeats > 1);
   // M4 requires M0 (4A1a): while the room keeps M4, M0 cannot be switched off.
-  const keepsM4 = (body.m4 !== undefined && m4Allowed(req)) ? !!body.m4 : !!lobby.m4;
+  const keepsM4 = (body.m4 !== undefined) ? !!body.m4 : !!lobby.m4;
   if (body.m0 !== undefined) { sets.push('m0 = ?'); args.push(((body.m0 || keepsM4) && allowM0) ? 1 : 0); }
   else if (!allowM0) {
     // The host did not touch M0, but the seat count they just raised has taken
@@ -1752,7 +1777,7 @@ app.post('/lobbies/:id/settings', requireProfile, (req, res) => {
   // M2 is released (v1.3.0): any host may toggle it pre-start (a ceoSolo room may
   // carry it too - Futures in solo).
   // M4 combines with M1 and M2 (owner 2026-11-23).
-  const m4After = (body.m4 !== undefined && m4Allowed(req)) ? !!body.m4 : !!lobby.m4;
+  const m4After = (body.m4 !== undefined) ? !!body.m4 : !!lobby.m4;
   // M4 does not combine with The Sirens (owner 2026-11-18) or the tutorial;
   // CEO Solitaire, Altruism and Hermes Fall are fine (owner 2026-11-22). The
   // same refusal the create route gives.
@@ -1762,7 +1787,7 @@ app.post('/lobbies/:id/settings', requireProfile, (req, res) => {
   if (body.m2 !== undefined) { sets.push('m2 = ?'); args.push(body.m2 ? 1 : 0); }
   // M4 is a preview for admins and playtesters: anyone else's toggle is ignored.
   // Turning it on also turns M0 on (M4 requires it, 4A1a).
-  if (body.m4 !== undefined && m4Allowed(req)) {
+  if (body.m4 !== undefined) {
     sets.push('m4 = ?'); args.push(body.m4 ? 1 : 0);
     if (body.m4 && body.m0 === undefined) { sets.push('m0 = ?'); args.push(1); }
   }
@@ -2555,11 +2580,14 @@ function gameDisplayName(gameId) {
 
 // Public base URL of the static frontend, used to build "jump into the
 // room" deep links in notifications. Overridable via env for non-canonical
-// deploys; defaults to the GitHub Pages site. Room URLs are
+// deploys; defaults to the game on this Fly app. Room URLs are
 // `<base>/room/<code>` with the code lowercased (the form the SPA + the
 // case-insensitive server route both resolve).
-const PUBLIC_APP_URL = (process.env.PUBLIC_APP_URL
-  || 'https://rubentipparach.github.io/high-frontier-fan-game').replace(/\/+$/, '');
+// An override still naming the old GitHub Pages address (it only forwards now,
+// 2026-12-12) is ignored, so notification links and the test message point at
+// the game's real home instead of a redirect.
+const PUBLIC_APP_URL = ((process.env.PUBLIC_APP_URL && !/github\.io/i.test(process.env.PUBLIC_APP_URL)
+  ? process.env.PUBLIC_APP_URL : '') || 'https://high-frontier-fan-game.fly.dev').replace(/\/+$/, '');
 
 function gameRoomUrl(gameId) {
   const r = db

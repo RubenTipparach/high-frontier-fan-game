@@ -918,16 +918,18 @@ let _isTesterCache = false;
 // not on the list, so a signed-out or ordinary player never sees it flash
 // during boot.
 function syncAlphaBanner() {
-  // In testing: Module 4 Exodus (opened to testers 2026-11-18). Shown only to
-  // players actually on the tester list.
+  // Nothing is in testing: Module 4 Exodus, the last thing named here, was
+  // released to everyone 2026-12-28, so the banner stays hidden. When a new
+  // feature goes to testers first, name it in the banner and show it again on
+  // `_isTesterCache`.
   const el = document.getElementById('alpha-tester-banner');
-  if (el) el.classList.toggle('hidden', !_isTesterCache);
+  if (el) el.classList.add('hidden');
 }
-// Module 4 (Exodus) preview rows: admins OR playtesters (user 2026-11-18;
-// admin-only from 2026-11-15). Cleared when hidden so a stale tick can never
-// ride along (the server forces m4 off for anyone else regardless).
+// Module 4 (Exodus) rows: RELEASED to every host (owner 2026-12-28; admins
+// and playtesters only from 2026-11-15). Shown unconditionally, with the
+// contract / Spacer card catalog open to everyone like the previewers had it.
 function syncM4Rows() {
-  const allowed = _adminAllowedCache || _testerAllowedCache;
+  const allowed = true;
   setM4Allowed(allowed);
   setM4Preview(allowed);
   for (const id of ['create-m4-row', 'solo-m4-row']) {

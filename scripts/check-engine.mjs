@@ -12469,6 +12469,17 @@ check('Insight sends one patent deck top card to the bottom before the auction',
   assert(!again.ok && again.error === 'insight_used', `a second Insight: ${again.error || 'accepted'}`);
   const undo = applyOperation(s2.state, { kind: 'UNDO' }, { profileId: me2.profileId });
   assert(!undo.ok, 'Insight was undone after revealing the next card');
+  // Lawton 2026-12-13: an operation other than the auction, taken after Insight,
+  // spent the turn and left it unable to auction AND unable to end. Now refused.
+  const other = ['INCOME', 'FUNDRAISE'].map((kind) => [kind, applyOperation(s2.state, { kind }, { profileId: me2.profileId })]);
+  const spent = other.find(([, x]) => x.ok);
+  assert(!spent, `${spent && spent[0]} spent the operation the Insight auction needs`);
+  assert(other.some(([, x]) => x.error === 'insight_auction_due'), `other ops after Insight: ${other.map(([k, x]) => k + '=' + x.error).join(', ')}`);
+  // A turn already caught that way (no operation left) may end.
+  const stuck = JSON.parse(JSON.stringify(s2.state));
+  pl(stuck, me2.profileId).opsRemaining = 0;
+  const freed = applyOperation(stuck, { kind: 'END_TURN' }, { profileId: me2.profileId });
+  assert(freed.ok, `a turn with Insight owed and no operation left could not end: ${freed.error}`);
   s2 = applyOperation(s2.state, { kind: 'AUCTION_START', deckType: 'radiator' }, { profileId: me2.profileId });
   assert(s2.ok && !pl(s2.state, me2.profileId).insightPending, `auction after Insight: ${s2.error}`);
   return `${ins.face.name}: ${PATENTS_BY_ID[top].name} went under; the two-step form commits the turn to its auction`;

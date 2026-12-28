@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>High Frontier</title>
+  <!--
+    GitHub Pages forwarder (owner 2026-12-12: the game moved to Fly.io).
+    CI publishes this file as BOTH index.html and 404.html on Pages, so every
+    old address - the root, /room/<code>, /sandbox/<id>, a version-check
+    reload with ?v= - lands here and is forwarded to the same path on Fly.
+
+    Saved browser data belongs to one web address, so the sign-in a player
+    made here would not exist on Fly. Before forwarding, this page packs the
+    game's saved keys (hf*) into the address fragment (#hfcarry=..., which is
+    never sent to a server); index.html on Fly writes back any key it does not
+    already have. Big entries (old offline sandbox saves) are left behind to
+    keep the address short; the sign-in always travels.
+
+    Keep this file dependency-free: it is the only thing Pages serves now.
+  -->
+  <script>
+    (function () {
+      var TARGET = 'https://high-frontier-fan-game.fly.dev';
+      var loc = window.location;
+      // Drop the Pages project prefix: /high-frontier-fan-game/room/x -> /room/x.
+      var path = loc.pathname.replace(/^\/high-frontier-fan-game(?=\/|$)/, '') || '/';
+      if (path.charAt(0) !== '/') path = '/' + path;
+      var keys = {};
+      var total = 0;
+      try {
+        var prof = localStorage.getItem('hf.profile');
+        if (prof !== null) { keys['hf.profile'] = prof; total += prof.length; }
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (!k || !/^hf/.test(k) || k === 'hf.profile') continue;
+          var v = localStorage.getItem(k);
+          if (v === null || v.length > 4000 || total + v.length > 24000) continue;
+          keys[k] = v;
+          total += v.length;
+        }
+      } catch (e) { /* storage blocked: forward without it */ }
+      var frag = loc.hash;
+      var hasKeys = false;
+      for (var x in keys) { if (Object.prototype.hasOwnProperty.call(keys, x)) { hasKeys = true; break; } }
+      if (hasKeys) {
+        try {
+          var json = JSON.stringify({ k: keys, h: loc.hash || '' });
+          var b64 = btoa(unescape(encodeURIComponent(json)))
+            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          frag = '#hfcarry=' + b64;
+        } catch (e) { frag = loc.hash; }
+      }
+      loc.replace(TARGET + path + loc.search + frag);
+    })();
+  </script>
+</head>
+<body>
+  <noscript>High Frontier has moved to <a href="https://high-frontier-fan-game.fly.dev/">high-frontier-fan-game.fly.dev</a>.</noscript>
+</body>
+</html>
