@@ -10770,7 +10770,9 @@ function humanizeOnlineOpError(code, detail) {
     colonist_limit_downsize: 'Building this colonist puts you over your limit - pick one to downsize first.',
     bad_downsize: 'That colonist is not in play - pick one of yours to downsize.',
     aero_wrong_way: 'Aerobrake paths are one-way - you can only descend through the parachute corridor, not climb out against the arrow.',
-    no_promotion_colony: 'Promote needs a Promotion Site matching the card\'s dome here: a colony (or Factory) of that class, or - for a Bernal - a colocated site of that location class.',
+    no_promotion_colony: isMySiren()
+      ? 'Siren cards promote only at a push colony or a Lab, whatever their dome.'
+      : 'Promote needs a Promotion Site matching the card\'s dome here: a colony (or Factory) of that class, or - for a Bernal - a colocated site of that location class.',
     already_promoted: 'That card is already on its Purple-Side.',
     not_promotable: 'Only a GW thruster, Freighter, Colonist, or Bernal can be promoted.',
     // --- V9 The Sirens: the solitaire D/V moon Trade ---
@@ -13944,8 +13946,10 @@ function promotedBernalAt(siteId) {
 // Full client Promotion-Site test for a non-Bernal card at `siteId`: a matching
 // colony dome OR a Lab here (2A5c). Mirror of the server's promotionSiteAt, used
 // to tint / offer the promote buttons so a Lab reads as a valid site too.
+// V9c: a Siren's cards promote only at a push colony or a Lab, whatever their
+// dome (mirror of the engine's promotionSiteAt).
 function promotionSiteAt(siteId, need) {
-  return colonyPromotesAt(siteId, need) || promotedBernalAt(siteId);
+  return colonyPromotesAt(siteId, isMySiren() ? 'Push' : need) || promotedBernalAt(siteId);
 }
 // Human-readable location for a freighter's server-slug siteId (null = LEO).
 function freighterLocLabel(fr) {
@@ -14728,7 +14732,7 @@ function openUnifiedStackInspector(stackId) {
           const siteId = getStackSiteId(stackId);
           const atSite = !!siteId && siteId !== getLeoSiteId();
           const likelyOk = promotionSiteAt(siteId, card.promotionColony);
-          const need = (card.promotionColony === 'Push') ? 'a push colony'
+          const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (card.promotionColony === 'Push') ? 'a push colony'
             : card.promotionColony ? `${card.promotionColony}-colony` : 'a colony';
           const lockedPromo = !isOnlineMyTurn();
           const promoBtn = document.createElement('button');
@@ -14904,7 +14908,7 @@ function openUnifiedStackInspector(stackId) {
           const frSite = getStackSiteId('freighter');
           const atSite = !!frSite && frSite !== getLeoSiteId();
           const likelyOk = promotionSiteAt(frSite, ucard.promotionColony);
-          const need = (ucard.promotionColony === 'Push') ? 'a push colony'
+          const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (ucard.promotionColony === 'Push') ? 'a push colony'
             : ucard.promotionColony ? `${ucard.promotionColony}-colony` : 'a colony';
           const promoBtn = document.createElement('button');
           promoBtn.type = 'button';
@@ -19865,7 +19869,7 @@ function openRocketStackModal() {
         const siteId = getStackSiteId('rocket');
         const atSite = !!siteId && siteId !== getLeoSiteId();
         const likelyOk = promotionSiteAt(siteId, card.promotionColony);
-        const need = (card.promotionColony === 'Push') ? 'a push colony'
+        const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (card.promotionColony === 'Push') ? 'a push colony'
           : card.promotionColony ? `${card.promotionColony}-colony` : 'a colony';
         const lockedPromo = !isOnlineMyTurn();
         const kindWord = isColonistCard ? 'Colonist' : 'TW thruster';
@@ -19881,7 +19885,7 @@ function openRocketStackModal() {
         promoBtn.title = lockedPromo ? 'Wait for your turn.'
           : !atSite ? 'Bring the stack to a Promotion Site first.'
           : likelyOk ? `Promote to its Purple-Side (${kindWord}) at this ${need}. Costs your operation.${isColonistCard ? ' Promoting a colonist unlocks its Future.' : ''}`
-          : `Promote to its Purple-Side. Needs ${need} here (a colony on a matching factory)${isColonistCard ? ', or a promoted anchored Bernal (Lab)' : ''}.`;
+          : `Promote to its Purple-Side. Needs ${need} here${isMySiren() ? '' : ` (a colony on a matching factory)${isColonistCard ? ', or a promoted anchored Bernal (Lab)' : ''}`}.`;
         promoBtn.addEventListener('click', async () => {
           if (promoBtn.disabled) return;
           promoBtn.disabled = true;
@@ -19935,7 +19939,7 @@ function openRocketStackModal() {
       if (_online && canConvBn && slot.face !== 'secondary') {
         const siteId = getStackSiteId('rocket');
         const atSite = !!siteId && siteId !== getLeoSiteId();
-        const need = (card.promotionColony === 'Push') ? 'a push colony'
+        const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (card.promotionColony === 'Push') ? 'a push colony'
           : card.promotionColony ? `${card.promotionColony}` : 'a matching colony';
         const lockedPromo = !isOnlineMyTurn();
         const promoBtn = document.createElement('button');
@@ -19969,7 +19973,7 @@ function openRocketStackModal() {
         const siteId = getStackSiteId('rocket');
         const atSite = !!siteId && siteId !== getLeoSiteId();
         const likelyOk = promotionSiteAt(siteId, card.promotionColony);
-        const need = (card.promotionColony === 'Push') ? 'a push colony'
+        const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (card.promotionColony === 'Push') ? 'a push colony'
           : card.promotionColony ? `${card.promotionColony}-colony` : 'a colony';
         const lockedPromo = !isOnlineMyTurn();
         const promoBtn = document.createElement('button');
@@ -31833,7 +31837,7 @@ function showSitePopupFor(site) {
       }
     }
     for (const cand of promoCands) {
-      const need = (cand.card.promotionColony === 'Push') ? 'a push colony'
+      const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (cand.card.promotionColony === 'Push') ? 'a push colony'
         : cand.card.promotionColony ? `${cand.card.promotionColony}-colony` : 'a colony';
       const likelyOk = promotionSiteAt(site.id, cand.card.promotionColony);
       const kindWord = cand.unit === 'bernal' ? 'Lab'

@@ -22,7 +22,7 @@ import { hydrateDiscs } from './discs.js';
 import { hydrateFactories } from './factories.js';
 import { hydrateGlory } from './glory.js';
 import { hydrateDecks } from './decks.js';
-import { setSirenOriginIds, setSirenRadZeroIds } from './card-ui.js';
+import { setSirenOriginIds, setSirenRadZeroIds, setSirenPromotionRule } from './card-ui.js';
 import { COLONISTS_BY_ID } from '../../data/colonists.js';
 import { isMySiren } from './online-mode.js';
 import { hydrateLeo } from './leo-stack.js';
@@ -191,6 +191,7 @@ function sirenRadZeroIds(snapshot) {
   // hands it ends up. One registry feeds every renderCard call site.
   setSirenOriginIds(snapshot.sirenOrigin || []);
   setSirenRadZeroIds(sirenRadZeroIds(snapshot));
+  setSirenPromotionRule(!!snapshot.sirens && isMySiren());
   // LEO Stack: server carries a flat per-player slot array
   // (state.js#freshPlayer.leo). Spectators see no LEO stack (no
   // player slot of their own).

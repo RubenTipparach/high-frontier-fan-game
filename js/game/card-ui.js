@@ -644,7 +644,10 @@ function buildFace(card, sideName, kind, supplied, opts = {}) {
   // Promotion colony dome - FRONT (white) face only. The purple Tier-2 side is
   // already promoted, so per the published cards it drops the promotion symbol.
   if (sideName === 'primary' && card.promotionColony) {
-    face.querySelector('.card-spectral').appendChild(colonyDomeGlyph(card.promotionColony));
+    // V9c: for a Siren every card but a Bernal promotes only at a push colony
+    // (or a Lab), whatever its printed dome, so draw the dome that applies.
+    const v9c = _sirenPromotionRule && card.type !== 'bernal';
+    face.querySelector('.card-spectral').appendChild(colonyDomeGlyph(v9c ? 'Push' : card.promotionColony, { v9c }));
   }
   // M2 colonist delegate cube - FRONT face only, like the dome. A Human colonist
   // seats a delegate of its ideology colour in the Assembly when gained; robots
@@ -1120,7 +1123,11 @@ let _domeSeq = 0;
 // colony's letter - a spectral class (C/S/M/V/B/D/H) - or a beamed-power symbol
 // for "Push". Rendered on the FRONT face only: the purple side is already
 // promoted and drops the symbol.
-function colonyDomeGlyph(promo) {
+// V9c (Sirenian Promotion Colonies): set from the game while the viewer plays a
+// Siren, so their cards show the push dome they actually promote at.
+let _sirenPromotionRule = false;
+export function setSirenPromotionRule(on) { _sirenPromotionRule = !!on; }
+function colonyDomeGlyph(promo, opts = {}) {
   const p = String(promo || '').trim();
   const pl = p.toLowerCase();
   const isPush = pl === 'push';
@@ -1140,9 +1147,11 @@ function colonyDomeGlyph(promo) {
     : colonySym
       ? `<text x="0" y="2.6" text-anchor="middle" dominant-baseline="central" font-size="12">${colonySym}</text>`
       : `<text x="0" y="3.6" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff" stroke="#0e3f4f" stroke-width="0.7" paint-order="stroke">${escapeText(letter)}</text>`;
-  const tip = isPush
-    ? 'Promotion: flips to its purple side at a push-sat colony.'
-    : `Promotion: flips to its purple side at a ${p} colony.`;
+  const tip = opts.v9c
+    ? 'Promotion (V9c, Sirens): flips to its purple side only at a push colony or a Lab, whatever its printed dome.'
+    : isPush
+      ? 'Promotion: flips to its purple side at a push-sat colony.'
+      : `Promotion: flips to its purple side at a ${p} colony.`;
   const str = `<svg viewBox="-15 -14 30 29" class="colony-dome-glyph" data-tip="${escapeText(tip)}">`
     + `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46c4df"/><stop offset="1" stop-color="#15697f"/></linearGradient></defs>`
     + '<ellipse cx="0" cy="8.5" rx="13" ry="3" fill="#0c4554"/>'
