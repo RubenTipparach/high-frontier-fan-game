@@ -39,6 +39,7 @@ export function setAugChitHook(hook) { _augChitHook = hook || null; }
 import { COLONIST_ART_IDS } from '../../data/colonist-art.js';
 import { colonistMarksHtml } from './colonist-marks.js';
 import { crewMarksHtml } from './crew-marks.js';
+import { CREW_BY_ID, crewGroundSide } from '../../data/crew.js';
 // Patent card art (thrusters first; scripts/fetch-card-art.py -> assets/cards/).
 // A plain background picture behind the card body, nothing else: the card
 // layout is untouched (unlike the colonist .has-art recipe, which docks the
@@ -229,7 +230,7 @@ function addAugChits(el, card) {
   }).join('');
   el.appendChild(box);
 }
-export function renderCard(card, { type, supplied, onSupportClick, face, radSide, privilegeDisabled } = {}) {
+export function renderCard(card, { type, supplied, onSupportClick, face, radSide, privilegeDisabled, crewPreview } = {}) {
   // M4: a contract card draws in its own layout, on the side it rides on (the
   // secondary face is the gold side, 4B1b).
   if (card && card.type === 'contract') {
@@ -276,14 +277,33 @@ export function renderCard(card, { type, supplied, onSupportClick, face, radSide
 
   // Crew is single-faced in play: each faction face is its own
   // crew member, and the player committed to ONE. Render just the
-  // chosen face (defaults to primary) and emit NO flip button -
-  // crew cards never flip.
+  // chosen face (defaults to primary). A crew card with one Ground Crew side
+  // (Promo Pack 3) CAN flip in play, so with crewPreview it gets both faces and
+  // the ordinary Flip button; its other side is labelled with what it needs.
   if (kind === 'crew') {
-    const showSide = (face === 'secondary' && card.faces && card.faces.secondary)
-      ? 'secondary' : 'primary';
-    el.dataset.side = showSide;
-    inner.appendChild(buildFace(card, showSide, kind, supplied, _crewOpts));
-    el.appendChild(inner);
+    const crewId = card.srcId || card.id;
+    const showSide = (card.srcId ? card.face : face) === 'secondary' ? 'secondary' : 'primary';
+    const ground = crewPreview && crewGroundSide(crewId);
+    if (ground) {
+      el.dataset.side = showSide;
+      for (const side of ['primary', 'secondary']) {
+        const faceEl = buildFace(CREW_BY_ID[crewId], side, kind, supplied,
+          side === showSide ? _crewOpts : { onSupportClick });
+        if (side !== ground) {
+          const need = document.createElement('p');
+          need.className = 'card-home-bernal';
+          need.textContent = 'Needs Home Bernal anchored';
+          faceEl.querySelector('.card-bonus').before(need);
+        }
+        inner.appendChild(faceEl);
+      }
+      el.appendChild(flipButton(el));
+    } else {
+      const only = (face === 'secondary' && card.faces && card.faces.secondary) ? 'secondary' : 'primary';
+      el.dataset.side = only;
+      inner.appendChild(buildFace(card, only, kind, supplied, _crewOpts));
+    }
+    el.prepend(inner);
     addAugChits(el, card);
     addSirenMark(el, card.srcId || card.id);
     attachTipsTo(el);
@@ -324,14 +344,7 @@ export function renderCard(card, { type, supplied, onSupportClick, face, radSide
   el.appendChild(inner);
 
   if (card.faces && card.faces.secondary) {
-    const flip = document.createElement('button');
-    flip.type = 'button';
-    flip.className = 'card-flip';
-    flip.textContent = 'Flip';
-    flip.addEventListener('click', () => {
-      el.dataset.side = el.dataset.side === 'primary' ? 'secondary' : 'primary';
-    });
-    el.appendChild(flip);
+    el.appendChild(flipButton(el));
   }
 
   // Radiators carry TWO stat sets per face - Light Side
@@ -366,6 +379,18 @@ export function renderCard(card, { type, supplied, onSupportClick, face, radSide
   addSirenMark(el, card.srcId || card.id);
   attachTipsTo(el);
   return el;
+}
+
+// The Flip button: turns the whole card over in place.
+function flipButton(el) {
+  const flip = document.createElement('button');
+  flip.type = 'button';
+  flip.className = 'card-flip';
+  flip.textContent = 'Flip';
+  flip.addEventListener('click', () => {
+    el.dataset.side = el.dataset.side === 'primary' ? 'secondary' : 'primary';
+  });
+  return flip;
 }
 
 function buildFace(card, sideName, kind, supplied, opts = {}) {

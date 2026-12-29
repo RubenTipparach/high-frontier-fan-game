@@ -2080,6 +2080,7 @@ function openAdminPromoCrewPicker() {
   openCrewWizard({
     description: 'Test drive: swap to any crew, including M4/M5 promo cards. Admin, full module stack, solo only.',
     includePromo: true,
+    anySide: true,
     restrictToColor: null,
     takenCardIds: crewCardsTakenByOthers(_onlineSnapshot, myId),
     onCommit: ({ cardId, face }) => {
@@ -15617,6 +15618,7 @@ function openDeckTapModal(card, kind, { allowAuction = false, inspectOnly = fals
   panel.appendChild(xBtn);
   const cardEl = renderCard(card, {
     type: kind,
+    crewPreview: true,
     onSupportClick: (kinds) => {
       close();
       openSupportBrowser(kinds);
@@ -15855,6 +15857,7 @@ function openCardModal(card, kind, slotIdx, { readOnly = false, face, radSide, n
     // Open on the explicitly requested face (e.g. the side installed in a
     // stack), else the picked crew face, else the default primary.
     face: resolvedFace,
+    crewPreview: true,
     radSide,   // installed radiator side (heavy/light); undefined -> renderCard's default
     // Red "privilege disabled" label when this is my faction card and its
     // privilege is currently off (Anarchy / pre-Home-Bernal in M2).
@@ -36409,7 +36412,7 @@ export function openCrewWizard(arg, maybeOnDone) {
   // Back-compat: openCrewWizard(onDoneFn) keeps working.
   const opts = typeof arg === 'function' ? { onDone: arg } : (arg || {});
   if (maybeOnDone) opts.onDone = maybeOnDone;
-  const { onDone, onCommit, description, restrictToColor, takenCardIds, includePromo, species, factionBank } = opts;
+  const { onDone, onCommit, description, restrictToColor, takenCardIds, includePromo, anySide, species, factionBank } = opts;
   const takenSet = new Set(takenCardIds || []);
   // V9 The Sirens: a seat declares a SPECIES alongside its faction, and the two
   // play out of different home bases - a Sirenian starts at Cordelia, an
@@ -36422,6 +36425,7 @@ export function openCrewWizard(arg, maybeOnDone) {
   document.querySelector('.crew-wizard-overlay')?.remove();
   let selected = null; // { cardId, face }
   let activeColour = null; // the colour tab on show
+  const turned = new Set(); // cards flipped to preview their other side
 
   const overlay = document.createElement('div');
   overlay.className = 'card-modal-overlay crew-wizard-overlay';
@@ -36518,7 +36522,10 @@ export function openCrewWizard(arg, maybeOnDone) {
     // the Library grid can show them), but the wizard must NOT offer them to
     // a normal player. Only an admin's promo-crew test pick (includePromo)
     // sees them.
-    const pool = includePromo ? CREW_FACES : CREW_FACES.filter((c) => BASE_CREW_IDS.has(c.srcId));
+    // A card with one Ground Crew side starts there, so it is one tile that flips
+    // over to preview the other side. The admin test drive lists every side.
+    const pool = (includePromo ? CREW_FACES : CREW_FACES.filter((c) => BASE_CREW_IDS.has(c.srcId)))
+      .filter((c) => anySide || !crewFaceNotStarting(c));
     const filtered = restrictToColor
       ? pool.filter((c) => c.color === restrictToColor)
       : pool;
@@ -36530,7 +36537,7 @@ export function openCrewWizard(arg, maybeOnDone) {
     const byColour = [...filtered].sort((a, b) => PLAYER_COLORS.indexOf(a.color) - PLAYER_COLORS.indexOf(b.color));
     // Pickable sides first; taken and Coming-soon sides after a divider, so
     // what you can choose is never mixed in with what you can't.
-    const unpickable = (c) => takenSet.has(c.srcId) || !!c.requiresModule || crewFaceMissingModules(c).length > 0 || crewFaceNotStarting(c);
+    const unpickable = (c) => takenSet.has(c.srcId) || !!c.requiresModule || crewFaceMissingModules(c).length > 0;
     // One tab per faction colour, so a long list (promo crew in solo) is read a
     // colour at a time. Opens on the picked card's colour, else the first.
     const colours = [...new Set(byColour.map((c) => c.color))];
@@ -36577,8 +36584,7 @@ export function openCrewWizard(arg, maybeOnDone) {
       // though the admin picker shows it (same "informational only" cards the
       // Library greys out, decorateForHand above). notRecommendedWithModule
       // is just a caution and stays fully selectable.
-      const notStart = crewFaceNotStarting(c);
-      const locked = !!c.requiresModule || crewFaceMissingModules(c).length > 0 || notStart;
+      const locked = !!c.requiresModule || crewFaceMissingModules(c).length > 0;
       const disabled = taken || locked;
       const tile = document.createElement('div');
       tile.className = 'crew-faction-card'
@@ -36593,13 +36599,13 @@ export function openCrewWizard(arg, maybeOnDone) {
         tile.setAttribute('aria-disabled', 'true');
         tile.title = c.requiresModule
           ? `Coming soon: this side needs Module ${c.requiresModule.slice(1)}, which isn't available yet.`
-          : notStart && !crewFaceMissingModules(c).length ? 'This crew starts on its ground side.'
           : `This side needs ${crewFaceMissingModules(c).join(' + ')}, which this game is not using.`;
       } else if (taken) {
         tile.setAttribute('aria-disabled', 'true');
         tile.title = 'Another player has this crew.';
       }
-      const cardEl = renderCard(c, { type: 'crew' });
+      const cardEl = renderCard(c, { type: 'crew', crewPreview: !anySide });
+      if (turned.has(c.srcId)) cardEl.dataset.side = 'secondary';
       // The grey-out (opacity + desaturate) is a `.card.is-module-locked`
       // rule, so it must land on the CARD element renderCard() returns, not
       // the .crew-faction-card wrapper - putting it on the wrapper alone
@@ -36632,8 +36638,12 @@ export function openCrewWizard(arg, maybeOnDone) {
         tile.appendChild(badge);
       }
       const pick = () => { if (disabled) return; selected = { cardId: c.srcId, face: c.face }; render(); };
-      tile.addEventListener('click', pick);
+      tile.addEventListener('click', (e) => {
+        if (!e.target.closest('.card-flip')) { pick(); return; }
+        if (turned.has(c.srcId)) turned.delete(c.srcId); else turned.add(c.srcId);
+      });
       tile.addEventListener('keydown', (e) => {
+        if (e.target.closest('.card-flip')) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
       });
       grid.appendChild(tile);
