@@ -38,6 +38,7 @@ export function setAugChitHook(hook) { _augChitHook = hook || null; }
 // simply keeps its plain body (the guard below reads a manifest set).
 import { COLONIST_ART_IDS } from '../../data/colonist-art.js';
 import { colonistMarksHtml } from './colonist-marks.js';
+import { crewMarksHtml } from './crew-marks.js';
 // Patent card art (thrusters first; scripts/fetch-card-art.py -> assets/cards/).
 // A plain background picture behind the card body, nothing else: the card
 // layout is untouched (unlike the colonist .has-art recipe, which docks the
@@ -417,7 +418,14 @@ function buildFace(card, sideName, kind, supplied, opts = {}) {
       </div>
       <div class="crew-thrust"></div>
     `;
-    face.querySelector('.crew-name-bar').textContent = c.name || '';
+    const nameBar = face.querySelector('.crew-name-bar');
+    nameBar.textContent = c.name || '';
+    // Ground Crew / Memory icons at the right end of the name bar.
+    const marks = crewMarksHtml(card.srcId || card.id, card.srcId && card.face ? card.face : sideName);
+    if (marks) {
+      nameBar.classList.add('has-marks');
+      nameBar.insertAdjacentHTML('beforeend', marks);
+    }
     face.querySelector('.card-role').textContent = c.role || '';
     // Faction-privilege-disabled label: a red banner ABOVE the ability text (not
     // overlapping it) when the caller says this faction's privilege is currently

@@ -219,6 +219,20 @@
   line-height: 1.18;
   white-space: normal;
 }
+.card.kind-crew .crew-name-bar.has-marks {
+  position: relative;
+  padding-right: 52px;
+}
+.crew-marks {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 3px;
+}
+.crew-mark { display: block; width: 21px; height: 21px; }
+.crew-mark svg { display: block; width: 100%; height: 100%; }
 .card.kind-crew .card-face {
   border: 3px solid var(--crew-color, #fde047);
   border-radius: 10px;
