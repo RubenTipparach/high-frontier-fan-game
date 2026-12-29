@@ -451,6 +451,28 @@ function drawDroplet(ctx, cx, cy, h) {
   ctx.closePath();
 }
 
+// Submarine site flag: the white surf wave of the card's submarine dome
+// (card-ui.js#colonyDomeGlyph), with its ends rounded off because no dome trims
+// them here, and a dark rim so it reads on any hex colour. 20 units wide.
+const SURF_WAVE_D = 'M-10 8.1C-7.6 6.6 -6.7 3 -4.6 .7C-2.2 -1.9 1.8 -2.6 4.6 -1C6.6 .1 8 1.7 8 3.3C8 4.2 6.7 4.4 6.4 3.5C6.4 4.9 4.7 5.1 4.5 3.8C4.2 4.7 2.9 4.5 3 3.4C1.4 3 .2 3.9 .5 5.2C.9 6.7 3.6 7.4 9.4 7.4Q10.4 7.6 9.6 8.2Q8.6 9 7 9H-8Q-9.8 9 -10 8.1Z';
+const SURF_WAVE_SVG = '<svg viewBox="-11 -3.4 22 13.4" width="15" height="9" aria-hidden="true" style="vertical-align:-1px">'
+  + `<path d="${SURF_WAVE_D}" fill="#ffffff"/></svg>`;
+let _surfWavePath = null;
+function drawSurfWave(ctx, cx, cy, size) {
+  if (!_surfWavePath) _surfWavePath = new Path2D(SURF_WAVE_D);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(size / 18, size / 18);
+  ctx.translate(0, -3.3);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0c3a48';
+  ctx.lineWidth = 2;
+  ctx.stroke(_surfWavePath);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill(_surfWavePath);
+  ctx.restore();
+}
+
 // Push-sat marker: a beamed-power relay drawn at (cx, cy), matching
 // the card's push-sat glyph (card-ui.js#tvPushsat) - two solar panels
 // flanking a body + dish, with two downward beam chevrons. `size` is
@@ -612,7 +634,7 @@ const ZONE_BAND_LIGHT = ['Venus', 'Mars', 'Jupiter', 'Uranus'];
 // Cross-platform emoji font stack. Apple Color Emoji on Mac/iOS,
 // Segoe UI Emoji on Windows, Noto Color Emoji on Android / most
 // Linux distros; fall through to "emoji" as a generic name. Used
-// for landing 🚀 / aerobrake 🪂 / submarine 🌊 / astrobiology 🌿
+// for landing 🚀 / aerobrake 🪂 / astrobiology 🌿
 // glyphs so the icons render in colour where supported and
 // degrade to monochrome where they aren't.
 const EMOJI_FONT = `"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", emoji`;
@@ -3801,7 +3823,7 @@ export class MapRenderer {
     //   venus flyby               -> aerobrake          (parachute in a Lagrange ring)
     // radhaz keeps its trefoil. A lagrange wears a skull only when the curated
     // tags mark it a hazard (the planner's coarse flag is ignored for
-    // lagranges). (Site flags 🌊 / 🌿 stay in the hex layer.)
+    // lagranges). (Site flags stay in the hex layer.)
     const icons = this._mapIcons;
     if (icons) {
       const box = MAP_ICON_BOX, ih = box / 2;
@@ -5588,7 +5610,7 @@ export class MapRenderer {
       const r = vis.r * hexS;
 
       // Site size text in the upper half of the hex. Tuned so it
-      // clears the centre flag glyphs (🌊 / 🌿 / ⛅) with a small
+      // clears the centre flag glyphs (wave / 🌿 / ⛅) with a small
       // gap; previous 0.55-of-radius / 0.32-offset overlapped.
       if (site.siteSize) {
         ctx.font = `700 ${Math.max(8, Math.round(r * 0.42))}px ui-sans-serif, system-ui, sans-serif`;
@@ -5624,27 +5646,29 @@ export class MapRenderer {
         ctx.fillText('☠', sx, sy);
       }
 
-      // Site-flag glyphs ride on the hex centre - 🌊 submarine,
+      // Site-flag glyphs ride on the hex centre - surf wave submarine,
       // 🌿 astrobiology, ⛅ aerostat (atmospheric). One flag sits
       // dead-centre; multiples spread horizontally so they all
       // fit inside the larger HEX_R. Comets don't take a hex,
       // so for them we tuck the row above the lander disc to
       // keep the 🚀 glyph readable.
       const flags = [];
-      if (site.submarine)    flags.push('🌊');
       if (site.astrobiology) flags.push('🌿');
       if (site.atmospheric)  flags.push('⛅');
       // Push-sat is a hand-drawn vector glyph (matching the card's
       // push-sat), so it takes its own slot in the centre row after
       // the emoji flags rather than being an emoji itself.
       const hasPush = !!site.push;
-      const total = flags.length + (hasPush ? 1 : 0);
+      // Submarine is drawn too: the blue wave emoji was lost on blue hexes.
+      const hasSub = !!site.submarine;
+      const total = flags.length + (hasPush ? 1 : 0) + (hasSub ? 1 : 0);
       if (total) {
         const emoji = Math.max(8, EMOJI_PX * hexS);
         const dy = vis.kind === 'comet' ? -emoji - 4 : 0;
-        const spread = emoji * 0.7;
+        const spread = emoji * (hasSub ? 1.15 : 0.7);
         const startX = sx - spread * (total - 1) / 2;
         let slot = 0;
+        if (hasSub) drawSurfWave(ctx, startX + slot++ * spread, sy + dy, emoji * (total > 1 ? 0.95 : 1.2));
         ctx.font = `${emoji}px ${EMOJI_FONT}`;
         for (let i = 0; i < flags.length; i++, slot++) {
           ctx.fillText(flags[i], startX + slot * spread, sy + dy);
@@ -6566,7 +6590,7 @@ export class MapRenderer {
     // Astrobiology in the VP order, but a site can genuinely be both, so show
     // every class the site carries. Aerostat sites carry the atmospheric flag.
     const colonyClasses = [];
-    if (site.submarine)    colonyClasses.push({ emoji: '\u{1F30A}', label: 'Submarine',    tip: 'Submarine colony class: a Colony domed here scores extra victory points, and it is the promotion colony a Submarine-class card flips at.' });
+    if (site.submarine)    colonyClasses.push({ svg: SURF_WAVE_SVG, label: 'Submarine',    tip: 'Submarine colony class: a Colony domed here scores extra victory points, and it is the promotion colony a Submarine-class card flips at.' });
     if (site.astrobiology) colonyClasses.push({ emoji: '\u{1F33F}', label: 'Astrobiology', tip: 'Astrobiology colony class: a Colony domed here scores extra victory points, and it is the promotion colony an Astrobiology-class card flips at.' });
     if (site.atmospheric)  colonyClasses.push({ emoji: '\u{26C5}',  label: 'Aerostat',     tip: 'Atmospheric (aerostat) colony class: a floating colony scores extra victory points, and it is the promotion colony an Atmospheric-class card flips at.' });
     if (popupSeason || site.solarZone || site.push || colonyClasses.length) {
@@ -6575,7 +6599,8 @@ export class MapRenderer {
       for (const c of colonyClasses) {
         const chip = document.createElement('span');
         chip.className = 't-tag t-tag-colony';
-        chip.textContent = `${c.emoji} ${c.label}`;
+        if (c.svg) chip.innerHTML = `${c.svg} ${c.label}`;
+        else chip.textContent = `${c.emoji} ${c.label}`;
         chip.title = c.tip;
         tags.appendChild(chip);
       }
