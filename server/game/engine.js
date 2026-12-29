@@ -45,7 +45,7 @@ import { EXODUS_RANK_VP, exodusBand } from '../../data/exodus.js';
 export { exodusBand };
 const PATENTS_BY_ID = { ..._PATENTS_BY_ID, ...BERNALS_BY_ID, ...COLONISTS_BY_ID, ...CONTRACTS_BY_ID };
 import { resolveSupportChain, unmetRequirements, openCycleChainCard } from '../../data/support-chain.js';
-import { CREW_BY_ID, PROMO_CREW } from '../../data/crew.js';
+import { CREW_BY_ID, PROMO_CREW, crewHasMemory, crewGroundSide } from '../../data/crew.js';
 const PROMO_CREW_IDS = new Set(PROMO_CREW.map((c) => c.id));
 // Structured patent card POWERS behind each face's free-text Ability (the
 // sheet carries the text; this maps it to engine flags). Shared with the
@@ -2087,6 +2087,9 @@ function privKey(bonus) {
 // unaffected (privileges work from the start, as in Core rules).
 function factionPrivilegesLocked(state, player) {
   if (!state || !state.m2) return false;
+  // Memory icon (Promo Pack 3): the privilege runs from an Earth-based facility,
+  // so it needs no Home Bernal. Anarchy still suspends it (privilegeOf).
+  if (player && player.faction && crewHasMemory(player.faction.cardId)) return false;
   return !(player && (player.bernals || []).some((bn) => bn && bn.anchored && isHomeBernal(bn)));
 }
 function keepsPrivilegeInAnarchy(state, player) {
@@ -11001,6 +11004,35 @@ function applyThermalLabsFlip(state, op, player, card) {
   return { ok: true, state, log: `${player.name} opened ${card.name} out to its heavy side at their station (Thermal Labs).` };
 }
 
+// FLIP_CREW (Promo Pack 3, Memory icon): a free action for a crew card with one
+// Ground Crew side. To the non-ground side at your anchored Home Bernal; back to
+// the ground side at LEO while you have no anchored Home Bernal. The forced flip
+// belongs to The Station (Promo Pack 1), which is not in the game.
+function applyFlipCrew(state, _op, player) {
+  const f = player.faction;
+  const ground = f && crewHasMemory(f.cardId) && crewGroundSide(f.cardId);
+  if (!ground) return fail('crew_cannot_flip');
+  const st = playerStacks(player).find((x) => (x.slots || []).some((s) => s && s.id === f.cardId));
+  if (!st) return fail('crew_not_in_play');
+  const slot = st.slots.find((s) => s && s.id === f.cardId);
+  const to = f.face === 'primary' ? 'secondary' : 'primary';
+  const face = CREW_BY_ID[f.cardId].faces[to];
+  if (face.requiresModule) return fail('crew_face_needs_module', { module: face.requiresModule });
+  const missing = (face.needsModules || []).filter((m) => !state[String(m).toLowerCase()]);
+  if (missing.length) return fail('crew_face_needs_modules', { missing });
+  const home = (player.bernals || []).find((bn) => bn && isHomeBernal(bn));
+  const here = st.siteId ?? null;
+  if (to === ground) {
+    if (home) return fail('crew_flip_has_home_bernal');
+    if (!isAtHomeBase(state, player, here === leoSlug() ? null : here)) return fail('crew_flip_not_at_leo');
+  } else if (!home || (home.siteId ?? null) !== here) {
+    return fail('crew_flip_not_at_home_bernal');
+  }
+  slot.face = to;
+  player.faction = { ...f, face: to };
+  return { ok: true, state, log: `${player.name} flipped ${face.name} to its ${to === ground ? 'ground' : 'other'} side (${face.bonus}).` };
+}
+
 function applySetRadiatorSide(state, op, player) {
   const cardId = String(op.cardId || '');
   const card = PATENTS_BY_ID[cardId];
@@ -14469,6 +14501,7 @@ const FUNCTIONAL = {
   ABANDON_CONTRACT: applyAbandonContract,
   IMPLANT: applyImplant,
   FLIP_AUGMENT: applyFlipAugment,
+  FLIP_CREW: applyFlipCrew,
   INSIGHT: applyInsight,
   PAY_LATE_FEE: applyPayLateFee,
   FUNDRAISE: applyFundraise,
@@ -14657,6 +14690,7 @@ function pickPayload(op) {
     case 'FULFILL_CONTRACT': return { cardId: op.cardId, ...(op.ideology ? { ideology: op.ideology, delegates: op.delegates } : {}) };
     case 'ABANDON_CONTRACT': return { cardId: op.cardId };
     case 'FLIP_AUGMENT': return { shape: op.shape };
+    case 'FLIP_CREW': return {};
     case 'IMPLANT': return { bernal: op.bernal, colony: op.colony, implants: op.implants, remove: op.remove };
     case 'PAY_LATE_FEE': return { cardId: op.cardId, amount: op.amount };
     case 'CLEAR_ROUTE': return op.unit ? { unit: op.unit } : {};
@@ -19001,13 +19035,18 @@ function applyPickCrew(state, op, ctx) {
   // Each face needs only the modules its OWN text uses (data/crew.js
   // needsModules: e.g. Life Raft moves as a Freighter, so M1; Arbiter tallies
   // the Assembly, so M0). Judged per face, so a card's other side may still
-  // be picked. The old blanket m0+m1+m2 gate is gone (user 2026-11-14).
+  // be picked. Every promo face also lists M2 (owner 2026-12-29). Checked at the
+  // pick only, so a game already under way keeps the crew it started with.
   const missing = (faceData.needsModules || []).filter((m) => !state[String(m).toLowerCase()]);
   if (missing.length) return fail('crew_face_needs_modules', { missing });
   // A face that needs a module this game does not implement (M4 / M5, the
   // Library's "Coming soon") has no rule behind it, so it cannot be a
   // faction. Judged per face: the card's other face may still be picked.
   if (faceData.requiresModule) return fail('crew_face_needs_module', { module: faceData.requiresModule });
+  // Ground Crew icon (Promo Pack 3): a card with it on one side starts with that
+  // side faceup. An admin's test-drive swap after the draft is not a setup.
+  const groundSide = crewGroundSide(cardId);
+  if (phase === 'crew' && groundSide && face !== groundSide) return fail('crew_starts_ground_side');
   // Any crew card is a legal pick as long as no OTHER player has already
   // claimed it: each physical crew card is one player's faction, so a card
   // taken by someone else is off the board. Both faces of an unclaimed card

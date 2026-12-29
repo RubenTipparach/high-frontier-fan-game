@@ -57,7 +57,7 @@ import {
   getDiscs, getDisc, placeDisc, removeDisc, resetDiscs,
   onChange as onDiscsChange,
 } from './discs.js';
-import { CREW, CREW_BY_ID, CREW_FACES, PLAYER_COLORS } from '../../data/crew.js';
+import { CREW, CREW_BY_ID, CREW_FACES, PLAYER_COLORS, crewHasMemory, crewGroundSide } from '../../data/crew.js';
 // The six base factions' ids, for filtering promo crew (data/crew.js#PROMO_CREW)
 // out of the starting-crew wizard - see openCrewWizard's `includePromo` option.
 // This is the ONLY thing the bare CREW array is right for. Anything asking "is
@@ -1236,14 +1236,11 @@ function isSoloRoom(snapshot) {
   return ((snapshot && snapshot.players) || []).length <= 1;
 }
 
-// Promo crew (data/crew.js#PROMO_CREW) are full-module-stack cards - their
-// abilities lean on M0 politics (delegates / lobby / anarchy), M1 terawatt
-// (freighters), and M2 futures / colonists - so they are offered only when ALL
-// of m0+m1+m2 are active. RELEASED to every player (user 2026-11-14; it used
-// to be admin-only). An M4 / M5 face stays "Coming soon" and unpickable. The
-// server re-checks the same bar in applyPickCrew (never trust the client).
+// Promo crew (data/crew.js#PROMO_CREW) need Module 2, so a game without it never
+// offers them (owner 2026-12-29). A side that needs another module on top shows
+// greyed. The server re-checks in applyPickCrew.
 function promoCrewAllowed(snapshot) {
-  return !!snapshot;
+  return !!(snapshot && snapshot.m2);
 }
 // The modules a crew face needs that this room does not run (data/crew.js
 // needsModules, e.g. ['M1'] for Life Raft). Empty = pickable here. Mirrors the
@@ -1252,6 +1249,13 @@ function crewFaceMissingModules(face, snapshot = _onlineSnapshot) {
   const need = (face && face.needsModules) || [];
   if (!need.length || !snapshot) return [];
   return need.filter((m) => !snapshot[String(m).toLowerCase()]);
+}
+
+// The side of a crew card that may not START the game: its other face carries the
+// Ground Crew icon alone (Promo Pack 3). Mirrors crew_starts_ground_side.
+function crewFaceNotStarting(face) {
+  const g = face && crewGroundSide(face.srcId);
+  return !!g && g !== face.face;
 }
 
 // V9 The Sirens: the species step's inputs. A seat declares Sirenian or
@@ -1355,8 +1359,8 @@ function maybePromptCrewPick(snapshot) {
           : 'Pick one of the two crew on your colour card. Your faction privilege is permanent for this session.'),
     // 2+ players: one colour only - restrict to this seat's assigned colour.
     restrictToColor: solo ? null : myp.color,
-    // Promo crew are mixed in for every player in a full m0+m1+m2 game
-    // (promoCrewAllowed); a lighter game never sees them.
+    // Promo crew are mixed in for every player in an M2 game (promoCrewAllowed);
+    // a game without it never sees them.
     includePromo: promoOn,
     takenCardIds: crewCardsTakenByOthers(snapshot, myId),
     species: sirensSpeciesChoice(snapshot, myId),
@@ -2044,7 +2048,7 @@ function maybePromptCrewPickForced(snapshot) {
   openCrewWizard({
     description: desc,
     restrictToColor: solo ? null : myp.color,
-    // Promo crew in a full m0+m1+m2 game (promoCrewAllowed).
+    // Promo crew in an M2 game (promoCrewAllowed).
     includePromo: promoOn,
     takenCardIds: crewCardsTakenByOthers(snapshot, myId),
     species: sirensSpeciesChoice(snapshot, myId),
@@ -2068,14 +2072,15 @@ function openAdminPromoCrewPicker() {
   if (!_online || _spectator || _crewWizardOpen || !_onlineMe || !_onlineSnapshot) return;
   if (!isSoloRoom(_onlineSnapshot)) return;
   // The test drive is admin-only (it swaps factions after the draft closed);
-  // promo crew also need the full m0+m1+m2 module stack to function.
+  // promo crew also need M2.
   if (!activeProfile()?.isAdmin) return;
-  if (!promoCrewAllowed(_onlineSnapshot)) { setStatus('Promo crew need a game with M0, M1, and M2 all enabled.'); return; }
+  if (!promoCrewAllowed(_onlineSnapshot)) { setStatus('Promo crew need a game with M2.'); return; }
   const myId = mySeatId();
   _crewWizardOpen = true;
   openCrewWizard({
     description: 'Test drive: swap to any crew, including M4/M5 promo cards. Admin, full module stack, solo only.',
     includePromo: true,
+    anySide: true,
     restrictToColor: null,
     takenCardIds: crewCardsTakenByOthers(_onlineSnapshot, myId),
     onCommit: ({ cardId, face }) => {
@@ -4256,6 +4261,8 @@ function onlineClaimOwner(siteId) {
 // server, so only the faction-face branch consults this.
 function factionPrivilegesLocked(player) {
   if (!isM2()) return false;
+  // Memory icon (Promo Pack 3): the privilege needs no Home Bernal.
+  if (player && player.faction && crewHasMemory(player.faction.cardId)) return false;
   return !(player && (player.bernals || []).some((bn) => isHomeBernalUnit(bn)));
 }
 // My chosen faction's USABLE privilege key (upper-snake), from the snapshot, or
@@ -10817,6 +10824,12 @@ function humanizeOnlineOpError(code, detail) {
     not_a_radiator: 'That card is not a radiator.',
     already_light: 'That radiator is already on its light side.',
     already_heavy: 'That radiator is already on its heavy side.',
+    crew_starts_ground_side: 'This crew starts on its ground side.',
+    crew_cannot_flip: 'This crew cannot flip.',
+    crew_not_in_play: 'Your crew card is not in a stack.',
+    crew_flip_has_home_bernal: 'No flip to the ground side while you have an anchored Home Bernal.',
+    crew_flip_not_at_leo: 'Bring the crew to LEO to flip to the ground side.',
+    crew_flip_not_at_home_bernal: 'Bring the crew to your anchored Home Bernal to flip to its other side.',
     no_thermal_labs: 'Only BRIN\'s Thermal Labs can open a radiator back out to heavy.',
     thermal_labs_used: 'Thermal Labs has already opened a radiator this turn.',
     not_at_colony_or_bernal: 'Thermal Labs works on a radiator at your Colony or Bernal.',
@@ -12817,6 +12830,44 @@ function thermalLabsButton(slot, className) {
     if (btn.disabled) return;
     btn.disabled = true;
     await submitOnlineOp({ kind: 'SET_RADIATOR_SIDE', cardId: slot.id, radSide: 'heavy' });
+  });
+  return btn;
+}
+
+// Crew flip (Promo Pack 3): the button on my own crew card when it has one Ground
+// Crew side. Mirror of the engine's applyFlipCrew; the blocked reason is the tip.
+function crewFlipButton(slot, className) {
+  const me = _online && mySnapshotPlayer();
+  const f = me && me.faction;
+  if (!f || f.cardId !== slot.id || !crewHasMemory(slot.id)) return null;
+  const ground = crewGroundSide(slot.id);
+  if (!ground) return null;
+  const toGround = f.face !== ground;
+  const home = (me.bernals || []).find((bn) => isHomeBernalUnit(bn));
+  const has = (arr) => (arr || []).some((x) => x && x.id === slot.id);
+  const units = [me.rocket && { siteId: me.rocket.siteId, slots: me.rocket.stack },
+    me.freighter && { siteId: me.freighter.siteId, slots: me.freighter.stack },
+    ...Object.values(me.outposts || {}).map((o) => o && { siteId: o.siteId, slots: o.cards }),
+    ...(me.bernals || []).map((bn) => bn && { siteId: bn.siteId, slots: bn.stack })].filter(Boolean);
+  const unit = units.find((u) => has(u.slots));
+  const atHome = has(me.leo) || (!!unit && (unit.siteId == null || unit.siteId === homeSiteId()));
+  const other = CREW_BY_ID[slot.id].faces[toGround ? ground : (ground === 'primary' ? 'secondary' : 'primary')];
+  const missing = other.requiresModule ? [other.requiresModule] : crewFaceMissingModules(other);
+  const why = missing.length ? `That side needs ${missing.join(' + ')}.`
+    : toGround
+      ? (home ? 'Not while you have an anchored Home Bernal.' : atHome ? '' : `Bring the crew to ${homeLabel()}.`)
+      : (home && unit && unit.siteId === home.siteId) ? '' : 'Bring the crew to your anchored Home Bernal.';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `${className} crew-flip`;
+  btn.textContent = toGround ? '🔄 Flip to ground side' : '🔄 Flip to other side';
+  const locked = !isOnlineMyTurn();
+  btn.disabled = locked || !!why;
+  btn.title = locked ? 'Wait for your turn.' : (why || `${other.bonus}. Free action.`);
+  btn.addEventListener('click', async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    await submitOnlineOp({ kind: 'FLIP_CREW' });
   });
   return btn;
 }
@@ -14834,6 +14885,10 @@ function openUnifiedStackInspector(stackId) {
           });
           actions.appendChild(foldBtn);
         }
+        if (slot.kind === 'crew') {
+          const fl = crewFlipButton(slot, 'rocket-select');
+          if (fl) actions.appendChild(fl);
+        }
         if (card.type === 'radiator') {
           const tl = thermalLabsButton(slot, 'rocket-select');
           if (tl) actions.appendChild(tl);
@@ -15563,6 +15618,7 @@ function openDeckTapModal(card, kind, { allowAuction = false, inspectOnly = fals
   panel.appendChild(xBtn);
   const cardEl = renderCard(card, {
     type: kind,
+    crewPreview: true,
     onSupportClick: (kinds) => {
       close();
       openSupportBrowser(kinds);
@@ -15801,6 +15857,7 @@ function openCardModal(card, kind, slotIdx, { readOnly = false, face, radSide, n
     // Open on the explicitly requested face (e.g. the side installed in a
     // stack), else the picked crew face, else the default primary.
     face: resolvedFace,
+    crewPreview: true,
     radSide,   // installed radiator side (heavy/light); undefined -> renderCard's default
     // Red "privilege disabled" label when this is my faction card and its
     // privilege is currently off (Anarchy / pre-Home-Bernal in M2).
@@ -20014,6 +20071,10 @@ function openRocketStackModal() {
           await convertRadiatorToLight('rocket', slot.id);
         });
         actions.appendChild(foldBtn);
+      }
+      if (slot.kind === 'crew') {
+        const fl = crewFlipButton(slot, 'rocket-activate');
+        if (fl) actions.appendChild(fl);
       }
       if (card.type === 'radiator') {
         const tl = thermalLabsButton(slot, 'rocket-activate');
@@ -29669,6 +29730,7 @@ function describeTurnAction(a) {
   return ({
     EVENT_CHOICE: 'event choice',
     MOVE: 'move',
+    FLIP_CREW: 'crew flip',
     MOVE_FACTORY: 'mobile factory move',
     MOVE_FLEET: 'mobile factory fleet move',
     REQUEST_FACTORY_USE: 'factory-use request',
@@ -35776,7 +35838,7 @@ const MP_LOG_ICONS = {
   AUCTION_CONTRACT_START: '📜', AUCTION_CONTRACT_BID: '⏳', AUCTION_CONTRACT_PASS: '🚫', AUCTION_CONTRACT_CLOSE: '⏱',
   // M4 isotope monetization (4D1d): gold beads at the Bank, sold / bought at Earth.
   ISOTOPE_EXCHANGE: '🟡', CHILD_COMES_OF_AGE: '👶', KEEP_ROBOT: '🤖',
-  FULFILL_CONTRACT: '🏁', PAY_LATE_FEE: '⏰', IMPLANT: '🦾', FLIP_AUGMENT: '🔄', ABANDON_CONTRACT: '🗑', INSIGHT: '🔎',
+  FULFILL_CONTRACT: '🏁', PAY_LATE_FEE: '⏰', IMPLANT: '🦾', FLIP_AUGMENT: '🔄', FLIP_CREW: '🔄', ABANDON_CONTRACT: '🗑', INSIGHT: '🔎',
   AUCTION_RESET: '↺', AUCTION_SELL: '✅',
   PICK_CREW: '🧑‍🚀', SET_SPECIES: '\u{1F9DC}', SET_FIRST_PLAYER: '🥇', FREE_CUBE: '🧊',
   END_TURN: '⏭', MOVE: '🛸', BURN: '🔥',
@@ -36350,7 +36412,7 @@ export function openCrewWizard(arg, maybeOnDone) {
   // Back-compat: openCrewWizard(onDoneFn) keeps working.
   const opts = typeof arg === 'function' ? { onDone: arg } : (arg || {});
   if (maybeOnDone) opts.onDone = maybeOnDone;
-  const { onDone, onCommit, description, restrictToColor, takenCardIds, includePromo, species, factionBank } = opts;
+  const { onDone, onCommit, description, restrictToColor, takenCardIds, includePromo, anySide, species, factionBank } = opts;
   const takenSet = new Set(takenCardIds || []);
   // V9 The Sirens: a seat declares a SPECIES alongside its faction, and the two
   // play out of different home bases - a Sirenian starts at Cordelia, an
@@ -36363,6 +36425,7 @@ export function openCrewWizard(arg, maybeOnDone) {
   document.querySelector('.crew-wizard-overlay')?.remove();
   let selected = null; // { cardId, face }
   let activeColour = null; // the colour tab on show
+  const turned = new Set(); // cards flipped to preview their other side
 
   const overlay = document.createElement('div');
   overlay.className = 'card-modal-overlay crew-wizard-overlay';
@@ -36459,7 +36522,10 @@ export function openCrewWizard(arg, maybeOnDone) {
     // the Library grid can show them), but the wizard must NOT offer them to
     // a normal player. Only an admin's promo-crew test pick (includePromo)
     // sees them.
-    const pool = includePromo ? CREW_FACES : CREW_FACES.filter((c) => BASE_CREW_IDS.has(c.srcId));
+    // A card with one Ground Crew side starts there, so it is one tile that flips
+    // over to preview the other side. The admin test drive lists every side.
+    const pool = (includePromo ? CREW_FACES : CREW_FACES.filter((c) => BASE_CREW_IDS.has(c.srcId)))
+      .filter((c) => anySide || !crewFaceNotStarting(c));
     const filtered = restrictToColor
       ? pool.filter((c) => c.color === restrictToColor)
       : pool;
@@ -36538,7 +36604,8 @@ export function openCrewWizard(arg, maybeOnDone) {
         tile.setAttribute('aria-disabled', 'true');
         tile.title = 'Another player has this crew.';
       }
-      const cardEl = renderCard(c, { type: 'crew' });
+      const cardEl = renderCard(c, { type: 'crew', crewPreview: !anySide });
+      if (turned.has(c.srcId)) cardEl.dataset.side = 'secondary';
       // The grey-out (opacity + desaturate) is a `.card.is-module-locked`
       // rule, so it must land on the CARD element renderCard() returns, not
       // the .crew-faction-card wrapper - putting it on the wrapper alone
@@ -36571,8 +36638,12 @@ export function openCrewWizard(arg, maybeOnDone) {
         tile.appendChild(badge);
       }
       const pick = () => { if (disabled) return; selected = { cardId: c.srcId, face: c.face }; render(); };
-      tile.addEventListener('click', pick);
+      tile.addEventListener('click', (e) => {
+        if (!e.target.closest('.card-flip')) { pick(); return; }
+        if (turned.has(c.srcId)) turned.delete(c.srcId); else turned.add(c.srcId);
+      });
       tile.addEventListener('keydown', (e) => {
+        if (e.target.closest('.card-flip')) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
       });
       grid.appendChild(tile);

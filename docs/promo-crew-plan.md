@@ -5,6 +5,10 @@ Status board for the 18 promo crew cards (print-sheet cards 387-404) sitting in
 place to see what's actually built versus what's just data sitting in the
 Library, so a future session doesn't have to re-derive it from the card text.
 
+> **2026-12-29:** the M2-lock and admin-gate notes below are history. Promo crew is
+> open to every player in an M2 game, and the Memory icon means a promo privilege
+> needs no Home Bernal. See `docs/promo-pack-rules.md`.
+
 ## Where this stands today
 
 **Eight faces across seven cards have engine rules.** Counted at FACE level,

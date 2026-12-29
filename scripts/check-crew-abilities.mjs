@@ -749,12 +749,10 @@ check('SCRUM TROUBLESHOOTERS: the Sunspot Glitch event skips Norse, hits SpaceX'
 
 // ================================================================ promo crew
 //
-// Promo crew is admin-only (ctx.allowPromoCrew) and refused unless the room
-// runs m0+m1+m2. Module 2 LOCKS faction privileges until a Home Bernal is
-// anchored (2B3b), so in the only configuration a promo pick is legal in, every
-// promo privilege read through hasPrivilege is dead until that anchor. The
-// checks below drive each implemented promo face in that real configuration
-// (PROMO = m0+m1+m2) as well as in a bare core game.
+// Every promo crew carries the Memory icon (Promo Pack 3), so its privilege works
+// from the start even in an m2 room, with no Home Bernal. The core six stay
+// locked there (2B3b). The checks below drive each implemented promo face in a
+// full promo game (PROMO = m0+m1+m2) as well as in a bare core game.
 const PROMO = { m0: true, m1: true, m2: true };
 
 // Promo crew is RELEASED to every player (user 2026-11-14): no admin flag,
@@ -766,20 +764,23 @@ check('promo crew: any player may pick a face whose modules the room runs', () =
     st.players[0].color = colorOf(cardId);
     return op(st, 0, { kind: 'PICK_CREW', cardId, face }, ctx);
   };
-  // No module needed: a core game is enough, no admin.
-  assert(pick('crew_brin', 'primary', {}).ok, 'BRIN (no module) refused in a core game');
-  assert(pick('crew_utopia_inc', 'secondary', {}).ok, 'Piggyback (no module) refused in a core game');
+  // Every promo side needs M2, and nothing more unless its text does.
+  for (const c of PROMO_CREW) for (const f of ['primary', 'secondary']) {
+    assert(!pick(c.id, f, { m0: true, m1: true }).ok, `${c.id}/${f} picked without M2`);
+  }
+  eq(pick('crew_brin', 'primary', {}, { allowPromoCrew: true }).error, 'crew_face_needs_modules', 'BRIN in a core game, admin');
+  assert(pick('crew_brin', 'primary', { m2: true }).ok, 'BRIN refused with M2');
+  assert(pick('crew_cerulean', 'primary', { m2: true }).ok, 'Blue Planet refused with M2');
   // M1 face (Life Raft moves as a Freighter).
-  const lr = pick('crew_space_force', 'primary', { m0: true });
+  const lr = pick('crew_space_force', 'primary', { m0: true, m2: true });
   eq(lr.error, 'crew_face_needs_modules', 'Life Raft without M1');
   eq(JSON.stringify(lr.missing || (lr.detail && lr.detail.missing)), JSON.stringify(['M1']), 'missing list');
-  assert(pick('crew_space_force', 'primary', { m1: true }).ok, 'Life Raft with M1');
-  // M0 face (Arbiter tallies the Assembly), refused for an admin too.
-  eq(pick('crew_african_union_space_directorate', 'secondary', {}, { allowPromoCrew: true }).error, 'crew_face_needs_modules', 'Arbiter without M0, admin');
-  assert(pick('crew_african_union_space_directorate', 'secondary', { m0: true }).ok, 'Arbiter with M0');
-  // M2 face (Quest exomigrates) vs its no-module card-mate (Heroic needs none).
+  assert(pick('crew_space_force', 'primary', { m1: true, m2: true }).ok, 'Life Raft with M1');
+  // M0 face (Emissaries reads the Assembly), refused for an admin too.
+  eq(pick('crew_african_union_space_directorate', 'primary', {}, { allowPromoCrew: true }).error, 'crew_face_needs_modules', 'Emissaries without M0, admin');
+  assert(pick('crew_african_union_space_directorate', 'primary', { m0: true, m2: true }).ok, 'Emissaries with M0 + M2');
   eq(pick('crew_galahad_group', 'secondary', { m0: true, m1: true }).error, 'crew_face_needs_modules', 'Quest without M2');
-  assert(pick('crew_galahad_group', 'primary', {}).ok, 'Heroic in a core game');
+  assert(pick('crew_galahad_group', 'primary', { m2: true }).ok, 'Heroic with M2');
 });
 check('promo crew: JAXA (Futurists / Starchild) and Courier need M4', () => {
   const pick = (face, opts, ctx = {}) => {
@@ -790,22 +791,22 @@ check('promo crew: JAXA (Futurists / Starchild) and Courier need M4', () => {
   const no = pick('primary', PROMO, { allowPromoCrew: true });
   eq(no.error, 'crew_face_needs_modules', 'Futurists without M4, admin too');
   eq(pick('secondary', PROMO).error, 'crew_face_needs_modules', 'Starchild without M4');
-  assert(pick('primary', { m0: true, m4: true }).ok, 'Futurists in an M4 room');
-  assert(pick('secondary', { m0: true, m4: true }).ok, 'Starchild in an M4 room');
+  assert(pick('primary', { m0: true, m2: true, m4: true }).ok, 'Futurists in an M2 + M4 room');
+  eq(pick('secondary', { m0: true, m2: true, m4: true }).error, 'crew_starts_ground_side', 'Starchild is the flip side');
   // The Sea Peoples' Courier face (Connections) needs M4 too.
   const sea = (opts) => { const st = freshGame(2, opts); st.players[0].color = colorOf('crew_the_sea_peoples'); return op(st, 0, { kind: 'PICK_CREW', cardId: 'crew_the_sea_peoples', face: 'primary' }); };
   eq(sea(PROMO).error, 'crew_face_needs_modules', 'Courier without M4');
-  assert(sea({ m0: true, m4: true }).ok, 'Courier in an M4 room');
+  assert(sea({ m0: true, m2: true, m4: true }).ok, 'Courier in an M2 + M4 room');
 });
-check('promo crew: an M5 face ("Coming soon") is refused; its in-scope card-mate is not', () => {
+check('promo crew: an M5 card ("Coming soon") cannot start: its ground side needs M5', () => {
   const pick = (cardId, face, ctx = {}) => {
     const st = freshGame(2, PROMO);
     st.players[0].color = colorOf(cardId);
     return op(st, 0, { kind: 'PICK_CREW', cardId, face }, ctx);
   };
   eq(pick('crew_utopia_inc', 'primary').error, 'crew_face_needs_module', 'Utopia Executive Discount (M5)');
-  assert(pick('crew_utopia_inc', 'secondary').ok, 'Utopia Piggyback refused');
-  assert(pick('crew_verisai', 'secondary').ok, 'VerisAI Cavitation Engineers refused');
+  eq(pick('crew_utopia_inc', 'secondary').error, 'crew_starts_ground_side', 'Utopia Piggyback');
+  eq(pick('crew_verisai', 'secondary').error, 'crew_starts_ground_side', 'VerisAI Cavitation Engineers');
   eq(pick('crew_verisai', 'primary').error, 'crew_face_needs_module', 'VerisAI Incubator (M5)');
 });
 check('promo crew: swapping a promo card in after the draft closed stays an admin test drive', () => {
@@ -813,6 +814,70 @@ check('promo crew: swapping a promo card in after the draft closed stays an admi
   const plain = op(st, 0, { kind: 'PICK_CREW', cardId: 'crew_brin', face: 'secondary' });
   eq(plain.error, 'crew_draft_closed', 'non-admin re-pick after the draft');
   assert(op(st, 0, { kind: 'PICK_CREW', cardId: 'crew_brin', face: 'secondary' }, { allowPromoCrew: true }).ok, 'admin test-drive swap refused');
+});
+
+// ---- Promo Pack 3 icons: Ground Crew side + Memory ----
+// The sides are tagged for the test only, so it holds whatever the data says.
+function withGround(cardId, sides, fn) {
+  const faces = CREW_BY_ID[cardId].faces;
+  const was = [faces.primary.groundCrew, faces.secondary.groundCrew];
+  faces.primary.groundCrew = sides.includes('primary');
+  faces.secondary.groundCrew = sides.includes('secondary');
+  try { return fn(); } finally { [faces.primary.groundCrew, faces.secondary.groundCrew] = was; }
+}
+check('GROUND CREW icon: one side starts faceup, both sides (or none) is a free pick', () => {
+  const pick = (face) => {
+    const st = freshGame(2, PROMO);
+    st.players[0].color = colorOf('crew_brin');
+    return op(st, 0, { kind: 'PICK_CREW', cardId: 'crew_brin', face });
+  };
+  withGround('crew_brin', ['secondary'], () => {
+    eq(pick('primary').error, 'crew_starts_ground_side', 'non-ground side at setup');
+    assert(pick('secondary').ok, 'ground side at setup');
+  });
+  for (const sides of [['primary', 'secondary'], []]) withGround('crew_brin', sides, () => {
+    assert(pick('primary').ok && pick('secondary').ok, `free pick with ${sides.length} ground sides`);
+  });
+});
+check('GROUND CREW + MEMORY data: every front is the ground side, all 18 have memory', () => {
+  eq(PROMO_CREW.length, 18, 'cards');
+  for (const c of PROMO_CREW) {
+    assert(c.memory === true && c.faces.primary.groundCrew === true && !c.faces.secondary.groundCrew, c.id);
+  }
+  for (const c of CREW) assert(!c.memory && !c.faces.primary.groundCrew && !c.faces.secondary.groundCrew, `core ${c.id}`);
+});
+check('MEMORY flip: off the ground side at the Home Bernal, back to ground at LEO without one', () => {
+  const flip = (face, { home = false, where = 'leo', cardId = 'crew_brin', game = PROMO } = {}) => {
+    const st = playing(2, game);
+    const me = give(st, 0, cardId, face) || st.players[0];
+    if (home) { anchorHome(me); me.bernals[0].siteId = 'burn-geo'; }
+    const slot = { id: cardId, kind: 'crew', face };
+    for (const k of ['leo']) me[k] = (me[k] || []).filter((x) => x.kind !== 'crew');
+    me.rocket.stack = [];
+    if (where === 'leo') me.leo.push(slot);
+    else if (where === 'bernal') me.bernals[0].stack = [slot];
+    else { me.rocket.siteId = where; me.rocket.stack = [slot]; }
+    const opsBefore = me.opsRemaining;
+    const r = op(st, 0, { kind: 'FLIP_CREW' });
+    if (r.ok) {
+      const p = r.state.players[0];
+      const now = [...p.leo, ...p.rocket.stack, ...(p.bernals || []).flatMap((b) => b.stack || [])].find((x) => x.id === cardId);
+      eq(now.face, p.faction.face, 'card and privilege flip together');
+      assert(now.face !== face, 'face changed');
+      eq(p.opsRemaining, opsBefore, 'free action');
+    }
+    return r;
+  };
+  withGround('crew_brin', ['primary'], () => {
+    { const r = flip('primary', { home: true, where: 'bernal' }); assert(r.ok, `off ground aboard the Home Bernal: ${r.error}`); }
+    eq(flip('primary', { home: true }).error, 'crew_flip_not_at_home_bernal', 'off ground at LEO');
+    eq(flip('primary').error, 'crew_flip_not_at_home_bernal', 'off ground, no Home Bernal');
+    { const r = flip('secondary'); assert(r.ok, `to ground at LEO: ${r.error}`); }
+    eq(flip('secondary', { home: true }).error, 'crew_flip_has_home_bernal', 'to ground with a Home Bernal');
+    eq(flip('secondary', { where: 'ceres' }).error, 'crew_flip_not_at_leo', 'to ground at Ceres');
+  });
+  withGround('crew_brin', ['primary', 'secondary'], () => eq(flip('primary').error, 'crew_cannot_flip', 'both sides ground'));
+  eq(flip('primary', { cardId: 'crew_un_b612' }).error, 'crew_cannot_flip', 'core crew');
 });
 
 // A promo seat closes the draft for real (admin pick), the other seat picks
@@ -841,8 +906,8 @@ check('COLLECTIVE BARGAINING: +2 aqua at game start in a real promo game (m0+m1+
   // only legal under M2, so the printed "+2 at game start" is never paid in
   // any game a player can actually seat this card in.
   const union = promoDraft('crew_leo_workers_union', 'primary');
-  const sitdown = promoDraft('crew_leo_workers_union', 'secondary');
-  eq(union.players[0].aqua - sitdown.players[0].aqua, 2, 'Union vs Sitdown face opening bank under m0+m1+m2');
+  const other = promoDraft('crew_heliocentricity', 'primary');
+  eq(union.players[0].aqua - other.players[0].aqua, 2, 'Union vs another green crew, opening bank under m0+m1+m2');
 });
 check('COLLECTIVE BARGAINING: +2 aqua at draft close in a core game (engine-level)', () => {
   // Not a reachable configuration (promo needs m0+m1+m2): the seat is handed
@@ -896,8 +961,8 @@ check('ROCKETEERS: immune to a Pad Explosion; Tailings Remining (other face) is 
 check('ROCKETEERS: suspended by Anarchy', () => {
   eq(padBlast('primary', { anarchy: true }), 0, 'Rocketeers under Anarchy');
 });
-check('ROCKETEERS (m0+m1+m2): locked until a Home Bernal is anchored', () => {
-  eq(padBlast('primary', { game: PROMO }), 0, 'Rocketeers in a promo game, no Home Bernal');
+check('ROCKETEERS (m0+m1+m2): no Home Bernal needed (Memory)', () => {
+  eq(padBlast('primary', { game: PROMO }), 1, 'Rocketeers in a promo game, no Home Bernal needed (Memory)');
   eq(padBlast('primary', { game: PROMO, home: true }), 1, 'Rocketeers in a promo game, Home Bernal anchored');
   return 'recorded: dead until the anchor (see audit open question)';
 });
@@ -1002,8 +1067,8 @@ check('RABBLE-ROUSER: AEB starts Anarchy and ends it; Ambassador face cannot', (
   assert(e.ok && e.state.anarchy === false, `end: ${e.error}`);
   eq(rouse({ face: 'primary' }).error, 'no_rabble_rouser', 'Ambassador face');
 });
-check('RABBLE-ROUSER (m0+m1+m2): locked until a Home Bernal is anchored', () => {
-  eq(rouse({ game: PROMO }).error, 'no_rabble_rouser', 'promo game, no Home Bernal');
+check('RABBLE-ROUSER (m0+m1+m2): no Home Bernal needed (Memory)', () => {
+  assert(rouse({ game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   const ok = rouse({ game: PROMO, home: true });
   assert(ok.ok, `promo game, Home Bernal: ${ok.error}`);
 });
@@ -1051,9 +1116,9 @@ check('DOWSERS: an out-rated rig refuels at ISRU 0; Blue Planet face is refused'
   assert(dowse({}).ok, `Dowsers: ${dowse({}).error}`);
   eq(dowse({ face: 'primary' }).error, 'isru_too_high', 'Blue Planet face');
 });
-check('DOWSERS: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('DOWSERS: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(dowse({ anarchy: true }).error, 'isru_too_high', 'Anarchy');
-  eq(dowse({ game: PROMO }).error, 'isru_too_high', 'promo game, no Home Bernal');
+  assert(dowse({ game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(dowse({ game: PROMO, home: true }).ok, 'promo game, Home Bernal anchored');
 });
 
@@ -1109,7 +1174,7 @@ check('LIFE RAFT: refused over Net Thrust 1, at wet mass 5+, or carrying a glory
   assert(raft('secondary', { chit: true }).ok, 'Lifeboat with a chit refused');
   eq(raft('secondary', { tank: 6 }).error, 'life_raft_too_heavy', 'Lifeboat at wet mass 7');
 });
-check('LIFE RAFT: another seat and a stack without the crew cannot; Anarchy suspends; M2 locks until a Home Bernal', () => {
+check('LIFE RAFT: another seat and a stack without the crew cannot; Anarchy suspends; no Home Bernal needed (Memory)', () => {
   const st = playing(2);
   only(st, 1, 'crew_space_force', 'primary');
   st.players[0].rocket.stack = [{ id: 'crew_space_force', kind: 'crew', face: 'primary' }];
@@ -1118,7 +1183,7 @@ check('LIFE RAFT: another seat and a stack without the crew cannot; Anarchy susp
     'no_life_raft', 'a seat without the privilege');
   eq(raft('primary', { crewAboard: false }).error, 'life_raft_needs_crew', 'crew not aboard');
   eq(raft('primary', { anarchy: true }).error, 'no_life_raft', 'Anarchy');
-  eq(raft('secondary', { game: PROMO }).error, 'no_life_raft', 'promo game, no Home Bernal');
+  assert(raft('secondary', { game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(raft('secondary', { game: PROMO, home: true }).ok, 'promo game, Home Bernal anchored');
 });
 
@@ -1152,7 +1217,7 @@ check('WEAK STABILITY BOUNDARY: a second, coasting movement after the stack move
   eq(me.rocket.activeThrusterId, 'crew_heliocentricity', 'active thruster after the coast');
   eq(wsbCoast('primary', { plain: true }).error, 'no_moves_left', 'a plain second move');
 });
-check('WEAK STABILITY BOUNDARY: coast only, after a move, once a turn; the other face and Anarchy refuse; M2 locks', () => {
+check('WEAK STABILITY BOUNDARY: coast only, after a move, once a turn; the other face and Anarchy refuse; no Home Bernal needed (Memory)', () => {
   eq(wsbCoast('primary', { burns: 1 }).error, 'wsb_must_coast', 'a burning second move');
   eq(wsbCoast('primary', { notMoved: true }).error, 'wsb_move_first', 'before the first move');
   const once = wsbCoast('primary');
@@ -1161,7 +1226,7 @@ check('WEAK STABILITY BOUNDARY: coast only, after a move, once a turn; the other
   eq(twice.error, 'wsb_already_used', 'a third movement');
   eq(wsbCoast('secondary').error, 'no_weak_stability_boundary', 'Power Series face');
   eq(wsbCoast('primary', { anarchy: true }).error, 'no_weak_stability_boundary', 'Anarchy');
-  eq(wsbCoast('primary', { game: PROMO }).error, 'no_weak_stability_boundary', 'promo game, no Home Bernal');
+  assert(wsbCoast('primary', { game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(wsbCoast('primary', { game: PROMO, home: true }).ok, 'promo game, Home Bernal anchored');
 });
 
@@ -1190,12 +1255,12 @@ check('CAVITATION ENGINEERS: the first aerobrake of the turn is ignored; the Inc
   const ctl = rollsOf(cavitate('primary', { cursor: c })).find((x) => x.slug === AERO_VENUS);
   assert(ctl && ctl.d6 != null, `control aero roll: ${JSON.stringify(ctl)}`);
 });
-check('CAVITATION ENGINEERS: once per turn - a spent ledger rolls; Anarchy suspends; M2 locks', () => {
+check('CAVITATION ENGINEERS: once per turn - a spent ledger rolls; Anarchy suspends; no Home Bernal needed (Memory)', () => {
   const spent = (() => { const { st } = promoSeat('crew_verisai', 'secondary'); st.players[0].cavitationUsed = true;
     return op(st, 0, { kind: 'MOVE', segments: [{ from: null, to: AERO_VENUS, burns: 0, turn: 1 }] }); })();
   assert(!rollsOf(spent).some((x) => x.cavitation), 'ignored a second aerobrake in one turn');
   assert(!rollsOf(cavitate('secondary', { anarchy: true })).some((x) => x.cavitation), 'Anarchy');
-  assert(!rollsOf(cavitate('secondary', { game: PROMO })).some((x) => x.cavitation), 'promo game, no Home Bernal');
+  assert(rollsOf(cavitate('secondary', { game: PROMO })).some((x) => x.cavitation), 'promo game, no Home Bernal needed (Memory)');
   assert(rollsOf(cavitate('secondary', { game: PROMO, home: true })).some((x) => x.cavitation), 'promo game, Home Bernal');
 });
 check('CAVITATION ENGINEERS: a rocket parked on an aerobrake skips the turn-start descent roll', () => {
@@ -1257,10 +1322,10 @@ check('POWER SERIES CHAOS MODEL: immune on every board hazard captioned geysers 
   assert(immune > 20 && plain > 20, `too few hazards walked: ${immune} immune, ${plain} plain`);
   return `${immune} immune, ${plain} roll as normal`;
 });
-check('POWER SERIES CHAOS MODEL: a plain hazard still costs FINAO; Anarchy suspends; M2 locks', () => {
+check('POWER SERIES CHAOS MODEL: a plain hazard still costs FINAO; Anarchy suspends; no Home Bernal needed (Memory)', () => {
   assert(chaos('secondary', PLAIN_SKULL).state.players[0].aqua < 20, 'immune to a hazard with no geysers / rings / spin / winds');
   assert(chaos('secondary', GEYSER_SKULL, { anarchy: true }).state.players[0].aqua < 20, 'Anarchy');
-  assert(chaos('secondary', GEYSER_SKULL, { game: PROMO }).state.players[0].aqua < 20, 'promo game, no Home Bernal');
+  eq(chaos('secondary', GEYSER_SKULL, { game: PROMO }).state.players[0].aqua, 20, 'promo game, no Home Bernal needed (Memory)');
   eq(chaos('secondary', GEYSER_SKULL, { game: PROMO, home: true }).state.players[0].aqua, 20, 'promo game, Home Bernal');
 });
 
@@ -1287,11 +1352,11 @@ check('BLUE PLANET: 1 aqua at END_TURN on an aerobrake gains 1 FT and the next d
   assert((next.state.news || []).some((n) => /Blue Planet FINAO paid/.test(n.text)), 'descent rolled anyway');
   assert(!next.state.players[0].rocket.bluePlanetFinao, 'FINAO stamp outlived its descent');
 });
-check('BLUE PLANET: Dowsers face refused; off an aerobrake refused; Anarchy suspends; M2 locks', () => {
+check('BLUE PLANET: Dowsers face refused; off an aerobrake refused; Anarchy suspends; no Home Bernal needed (Memory)', () => {
   eq(bluePlanet('secondary').error, 'no_blue_planet', 'Dowsers face');
   eq(bluePlanet('primary', { at: null }).error, 'not_on_aerobrake', 'at LEO');
   eq(bluePlanet('primary', { anarchy: true }).error, 'no_blue_planet', 'Anarchy');
-  eq(bluePlanet('primary', { game: PROMO }).error, 'no_blue_planet', 'promo game, no Home Bernal');
+  { const bp = bluePlanet('primary', { game: PROMO }); assert(bp.ok, `promo game, no Home Bernal needed (Memory): ${bp.error}`); }
   { const bp = bluePlanet('primary', { game: PROMO, home: true }); assert(bp.ok, `promo game, Home Bernal: ${bp.error}`); }
 });
 
@@ -1344,9 +1409,9 @@ check('AMBASSADOR: the lobbied delegate moves to Centrist instead of leaving; Ra
   assert(plain.r.ok, plain.r.error);
   eq(plain.centrist, 0, 'a plain lobby (no Ambassador choice) still discards');
 });
-check('AMBASSADOR: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('AMBASSADOR: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(ambassadorLobby({ anarchy: true }).r.error, 'no_ambassador', 'Anarchy');
-  eq(ambassadorLobby({ game: PROMO }).r.error, 'no_ambassador', 'promo game, no Home Bernal');
+  assert(ambassadorLobby({ game: PROMO }).r.ok, 'promo game, no Home Bernal needed (Memory)');
   const ok = ambassadorLobby({ game: PROMO, home: true });
   assert(ok.r.ok && ok.centrist === 1, `promo game, Home Bernal: ${ok.r.error}`);
 });
@@ -1426,9 +1491,9 @@ check('EMISSARIES: the law reaches the holder through the normal law gate (Equal
   r.state.players.forEach((p) => { p.hand = PATENTS.slice(0, 4).map((c) => c.id); p.aqua = 20; p.opsRemaining = 4; });
   eq(op(r.state, 1, { kind: 'AUCTION_START', deckType: 'thruster', useEquality: true }).error, 'hand_limit', 'the other seat on its turn');
 });
-check('EMISSARIES: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('EMISSARIES: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(op(emissaryGame({ anarchy: true }), 0, { kind: 'EMISSARIES', ideologies: ['equality'] }).error, 'no_emissaries', 'Anarchy');
-  eq(op(emissaryGame({ game: PROMO }), 0, { kind: 'EMISSARIES', ideologies: ['equality'] }).error, 'no_emissaries', 'promo, no Home Bernal');
+  assert(op(emissaryGame({ game: PROMO }), 0, { kind: 'EMISSARIES', ideologies: ['equality'] }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(op(emissaryGame({ game: PROMO, home: true }), 0, { kind: 'EMISSARIES', ideologies: ['equality'] }).ok, 'promo + Home Bernal');
 });
 
@@ -1476,9 +1541,9 @@ check('ARBITER: the holder\'s Fundraise tally may count delegates twice; nobody 
   eq(fr('secondary', false).state.activeLawStar, 'freedom', 'a plain fundraise leaves Freedom the clear winner');
   eq(fr('primary', true).error, 'no_arbiter', 'Emissaries face asking to double');
 });
-check('ARBITER: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('ARBITER: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(op(arbiterGame({ anarchy: true }), 0, { kind: 'ARBITER_TALLY', star: 'honor' }).error, 'no_arbiter', 'Anarchy');
-  eq(op(arbiterGame({ game: PROMO }), 0, { kind: 'ARBITER_TALLY', star: 'honor' }).error, 'no_arbiter', 'promo, no Home Bernal');
+  assert(op(arbiterGame({ game: PROMO }), 0, { kind: 'ARBITER_TALLY', star: 'honor' }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(op(arbiterGame({ game: PROMO, home: true }), 0, { kind: 'ARBITER_TALLY', star: 'honor' }).ok, 'promo + Home Bernal');
 });
 
@@ -1515,10 +1580,10 @@ check('POWER BROKERS: FINAO pays back 1 aqua per Seniority Disk, capped at half 
   eq(brokerMove({ disks: 0 }).net, ctl.net, 'no disks, no rebate');
   return `FINAO ${ctl.net}: 1 disk back 1, 9 disks back ${cap}`;
 });
-check('POWER BROKERS: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('POWER BROKERS: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   const ctl = brokerMove({ face: 'primary', disks: 2 }).net;
   eq(brokerMove({ disks: 2, anarchy: true }).net, ctl, 'Anarchy');
-  eq(brokerMove({ disks: 2, game: PROMO }).net, brokerMove({ face: 'primary', disks: 2, game: PROMO }).net, 'promo, no Home Bernal');
+  assert(brokerMove({ disks: 2, game: PROMO }).net < brokerMove({ face: 'primary', disks: 2, game: PROMO }).net, 'promo game, no Home Bernal needed (Memory)');
   assert(brokerMove({ disks: 2, game: PROMO, home: true }).net < brokerMove({ face: 'primary', disks: 2, game: PROMO, home: true }).net, 'promo + Home Bernal pays');
 });
 
@@ -1543,9 +1608,9 @@ check('HEROIC: Galahad lobbies honor and keeps the delegate; Quest face loses it
   eq(heroicLobby({ face: 'secondary' }), 0, 'Quest face honor lobby');
   eq(heroicLobby({ ideology: 'freedom' }), 0, 'Heroic freedom lobby');
 });
-check('HEROIC lobby: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('HEROIC lobby: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(heroicLobby({ anarchy: true }), 0, 'Anarchy');
-  eq(heroicLobby({ game: PROMO }), 0, 'promo, no Home Bernal');
+  eq(heroicLobby({ game: PROMO }), 1, 'promo game, no Home Bernal needed (Memory)');
   eq(heroicLobby({ game: PROMO, home: true }), 1, 'promo + Home Bernal');
 });
 // Glory: the Galahad crew already carries a chit and loads a second at a fresh
@@ -1569,9 +1634,9 @@ check('HEROIC: the Galahad crew carries a second glory chit; Quest face cannot',
   assert(h.state.players[0].glory.chits.every((c) => c.crewId === 'crew_galahad_group'), 'both chits ride the Galahad crew');
   eq(heroicGlory({ face: 'secondary' }).error, 'glory_carry_full', 'Quest face');
 });
-check('HEROIC glory: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('HEROIC glory: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(heroicGlory({ anarchy: true }).error, 'glory_carry_full', 'Anarchy');
-  eq(heroicGlory({ game: PROMO }).error, 'glory_carry_full', 'promo, no Home Bernal');
+  assert(heroicGlory({ game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(heroicGlory({ game: PROMO, home: true }).ok, 'promo + Home Bernal');
 });
 
@@ -1637,9 +1702,9 @@ check('THERMAL LABS: works at your Colony, not at a bare site; once per turn', (
   eq(thermalLabs({ where: 'site' }).error, 'not_at_colony_or_bernal', 'bare site');
   eq(thermalLabs({ twice: true }).error, 'thermal_labs_used', 'second flip in one turn');
 });
-check('THERMAL LABS: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('THERMAL LABS: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(thermalLabs({ anarchy: true }).error, 'no_thermal_labs', 'Anarchy');
-  eq(thermalLabs({ game: PROMO }).error, 'no_thermal_labs', 'promo game, no Home Bernal');
+  assert(thermalLabs({ game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(thermalLabs({ game: PROMO, home: true }).ok, 'promo game, Home Bernal anchored');
 });
 
@@ -1672,9 +1737,9 @@ check('SHUTTLES: once per turn, needs an operational thruster, not at an ordinar
   eq(shuttle({ thruster: false }).error, 'no_operational_thruster', 'no thruster aboard');
   eq(shuttle({ at: 'hathor' }).error, 'rocket_not_at_leo', 'a non-Home-Orbit site');
 });
-check('SHUTTLES: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('SHUTTLES: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(shuttle({ anarchy: true }).error, 'rocket_not_at_leo', 'Anarchy');
-  eq(shuttle({ game: PROMO }).error, 'rocket_not_at_leo', 'promo game, no Home Bernal');
+  assert(shuttle({ game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(shuttle({ game: PROMO, home: true }).ok, 'promo game, Home Bernal anchored');
 });
 
@@ -1708,10 +1773,10 @@ check('ISO-SHUTTLES: an isotope in the bank takes up to 10 aqua off a boost; Shu
 check('ISO-SHUTTLES: once per boost operation (a continued boost pays full)', () => {
   eq(isoBoost({ second: true }), isoBoost({ face: 'primary', second: true }), 'continued boost');
 });
-check('ISO-SHUTTLES: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('ISO-SHUTTLES: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   const full = isoBoost({ face: 'primary' });
   eq(isoBoost({ anarchy: true }), full, 'Anarchy');
-  eq(isoBoost({ game: PROMO }), full, 'promo game, no Home Bernal');
+  eq(isoBoost({ game: PROMO }), Math.max(0, full - 10), 'promo game, no Home Bernal needed (Memory)');
   eq(isoBoost({ game: PROMO, home: true }), Math.max(0, full - 10), 'promo game, Home Bernal anchored');
 });
 
@@ -1747,9 +1812,9 @@ check('TRADE PORT: start of turn only, once per turn, and the reveal cannot be u
   const u = op(r.state, 0, { kind: 'UNDO' }, { turnBaseState: base });
   eq(u.error, 'reveal_blocks_undo', 'undo after the swap');
 });
-check('TRADE PORT: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('TRADE PORT: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(tradePort({ anarchy: true }).r.error, 'no_trade_port', 'Anarchy');
-  eq(tradePort({ game: PROMO }).r.error, 'no_trade_port', 'promo game, no Home Bernal');
+  assert(tradePort({ game: PROMO }).r.ok, 'promo game, no Home Bernal needed (Memory)');
   assert(tradePort({ game: PROMO, home: true }).r.ok, 'promo game, Home Bernal anchored');
 });
 
@@ -1808,9 +1873,9 @@ check('PIGGYBACK: the window closes with the booster\'s turn; the ridden boost c
   assert(u.ok, `undo of the later boost: ${u.error}`);
   assert(u.state.players[1].leo.some((s) => s.id === 'thr_hall_effect'), 'the rebuild lost the piggybacked card');
 });
-check('PIGGYBACK: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('PIGGYBACK: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(allowOf(piggyBoost({ anarchy: true }).st), 0, 'Anarchy');
-  eq(allowOf(piggyBoost({ game: PROMO }).st), 0, 'promo game, no Home Bernal');
+  assert(allowOf(piggyBoost({ game: PROMO }).st) > 0, 'promo game, no Home Bernal needed (Memory)');
   assert(allowOf(piggyBoost({ game: PROMO, home: true }).st) > 0, 'promo game, Home Bernal anchored');
 });
 
@@ -1838,9 +1903,9 @@ check('TAILINGS REMINING: needs the crew colocated, and only Spectral C', () => 
   eq(tailings({ card: 'thr_re_solar_moth' }).error, 'wrong_spectral', 'a Spectral D product');
   assert(tailings({ card: 'thr_dumbo', face: 'primary' }).ok, 'a matching S product is refused for anyone');
 });
-check('TAILINGS REMINING: suspended by Anarchy; locked under m0+m1+m2 until a Home Bernal', () => {
+check('TAILINGS REMINING: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(tailings({ anarchy: true }).error, 'wrong_spectral', 'Anarchy');
-  eq(tailings({ game: PROMO }).error, 'wrong_spectral', 'promo game, no Home Bernal');
+  assert(tailings({ game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(tailings({ game: PROMO, home: true }).ok, 'promo game, Home Bernal anchored');
 });
 
@@ -1898,9 +1963,9 @@ check('REFUGEE: Immigrant face (other face) and a core faction may not build on 
   assert(st.ok, `Refugee on its own Claim: ${st.error}`);
   assert(!st.state.factories.mathilde.refugeeShare, 'own-claim build marked as shared');
 });
-check('REFUGEE: suspended by Anarchy; m0+m1+m2 locked until a Home Bernal', () => {
+check('REFUGEE: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(refugee({ anarchy: true }).error, 'not_claimed', 'Anarchy');
-  eq(refugee({ game: PROMO }).error, 'not_claimed', 'promo game, no Home Bernal');
+  assert(refugee({ game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(refugee({ game: PROMO, home: true }).ok, 'promo game, Home Bernal anchored');
 });
 check('REFUGEE: the shared use survives a flip and cannot be revoked', () => {
@@ -1965,9 +2030,9 @@ check('IMMIGRANT: Refugee face (other face) and a core faction cannot search the
   eq(exomigrant({ face: 'primary' }).error, 'no_immigrant', 'Refugee face');
   eq(exomigrant({ cardId: 'crew_un_b612', face: 'primary' }).error, 'no_immigrant', 'UN Cosmonauts');
 });
-check('IMMIGRANT: suspended by Anarchy; locked without a Home Bernal', () => {
+check('IMMIGRANT: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(exomigrant({ anarchy: true }).error, 'no_immigrant', 'Anarchy');
-  eq(exomigrant({ home: false }).error, 'no_immigrant', 'anchored Bernal that is not a Home Bernal');
+  assert(exomigrant({ home: false }).ok, 'no Home Bernal needed (Memory)');
 });
 
 // ---- QUEST (Galahad Group, black) ----
@@ -1995,9 +2060,9 @@ check('QUEST: no chit for that zone, Heroic face (other face), or no Colony ther
   eq(quest({ face: 'primary' }).error, 'no_quest', 'Heroic face');
   eq(quest({ to: 'colony:vesta' }).error, 'no_colony_there', 'no Colony there');
 });
-check('QUEST: suspended by Anarchy; locked without a Home Bernal', () => {
+check('QUEST: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(quest({ anarchy: true }).error, 'no_quest', 'Anarchy');
-  eq(quest({ home: false }).error, 'no_quest', 'not a Home Bernal');
+  assert(quest({ home: false }).ok, 'no Home Bernal needed (Memory)');
 });
 
 // ---- SITDOWN (LEO Workers' Union, black) ----
@@ -2030,9 +2095,9 @@ check('SITDOWN: hijacks a defended opponent Factory with no Anarchy; Collective 
 check('SITDOWN: a Felonious hijacker is still stopped by defenders', () => {
   eq(sitdown({ felonious: true, anarchy: true }).error, 'factory_defended', 'Taikonauts hijack in Anarchy, defended');
 });
-check('SITDOWN: suspended by Anarchy; m0+m1+m2 locked until a Home Bernal', () => {
+check('SITDOWN: suspended by Anarchy; no Home Bernal needed (Memory)', () => {
   eq(sitdown({ anarchy: true }).error, 'factory_defended', 'Anarchy (felony open to all, but defended)');
-  eq(sitdown({ game: PROMO }).error, 'not_your_factory', 'promo game, no Home Bernal');
+  assert(sitdown({ game: PROMO }).ok, 'promo game, no Home Bernal needed (Memory)');
   assert(sitdown({ game: PROMO, home: true }).ok, 'promo game, Home Bernal anchored');
 });
 // Close a round in a 3-seat rotation game with seat `holderAt` (counted from

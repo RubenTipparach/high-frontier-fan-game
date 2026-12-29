@@ -287,27 +287,35 @@ per room and carried into the game state as a boolean (`state.m0`,
   Stages and the contract card-data columns: `docs/module-m4-plan.md`.
 - **Promo crew (data/crew.js#PROMO_CREW) - RELEASED to every player
   (user 2026-11-14).** No admin check (the old `promo_crew_admin_only` is
-  gone) and no blanket m0+m1+m2 gate: each face needs only the modules its OWN
+  gone). Every face needs M2 (owner 2026-12-29): a game without it never offers
+  them (`promoCrewAllowed`), and games already under way keep the crew they
+  picked. On top of that each face needs only the modules its OWN
   text uses, tagged per face as `needsModules` in `data/crew.js` (e.g. Life Raft
-  `['M1']`, Arbiter `['M0']`, Quest `['M2']`; most faces need none). A pick of a
+  `['M1', 'M2']`, Arbiter `['M0', 'M2']`; most need just `['M2']`). A pick of a
   face the room lacks a module for is refused (`crew_face_needs_modules`, with
   the missing list) and the crew picker shows it greyed under "Not available to
   pick" with a "Needs M1" badge. A face tagged `requiresModule` M4 / M5 ("Coming
   soon") is refused outright (`crew_face_needs_module`). JAXA (FUTURISTS: "Win at
   6" in the Fundraise contract step; STARCHILD: ignore BEO Colony requirements +
   the 1/turn free `FLIP_AUGMENT`) and COURIER (The Sea Peoples: Connections) are
-  `needsModules: ['M4']` since 2026-11-24; only M5 faces are still "Coming
+  `needsModules: ['M2', 'M4']`; only M5 faces are still "Coming
   soon". In a game the picker's "Needs Mn" label shows only when the game lacks
   that module. `ctx.allowPromoCrew`
   (admin) now only keeps the solo "Test drive promo crew" swap AFTER the draft
   closed. Every in-scope promo face has an engine rule, a client control where it
   needs a choice, and checks in `scripts/check-crew-abilities.mjs` (see
-  `docs/crew-ability-audit.md`). Under M2, like every faction privilege, a promo
-  privilege stays locked until its holder anchors a Home Bernal; outside M2 it
-  works from the start. Other promo packs' printed rules (Pack 3 Ground Crew:
-  memory icon, ground crew icon, flipping) are transcribed in
-  `docs/promo-pack-rules.md`, card by card; which faces carry the icons is
-  still open.
+  `docs/crew-ability-audit.md`). All 18 are Promo Pack 3 (Ground Crew) and carry
+  the MEMORY icon (`memory: true`): the privilege needs NO Home Bernal (the core
+  six stay locked under M2 until one is anchored) and Anarchy still suspends it.
+  The GROUND CREW icon is a per-face `groundCrew: true`: a card with it on one
+  side starts on that side (`crew_starts_ground_side`) and may `FLIP_CREW` (free)
+  off it at the anchored Home Bernal, back at LEO without one. All 18 FRONTS are
+  the ground side and no back is, so a card whose front needs M4 / M5 cannot
+  start without it. Source for both icons: the `@Ground Crew` / `@Memory` columns
+  of the owner's "cool - crew cards" Google Sheet, the print data for these cards;
+  read it before asking the owner about a promo crew card. Icons:
+  `js/game/crew-marks.js`. There is no "space crew" icon in print;
+  do not add one. Rules cards transcribed in `docs/promo-pack-rules.md`.
 - **Futures gate on `state.m2`.** The Futures deck physically ships in M1, but a
   Future is not playable until M2 (it needs Bernals / anchoring / the Epic-Hazard
   economy), so in this implementation futures are an M2 mechanic: every futures

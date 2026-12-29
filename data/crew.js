@@ -110,149 +110,176 @@ export const CREW = [
 // They render as an informational badge in the Library only; no module
 // flag exists to gate on, so they have no gameplay effect until M4/M5 are
 // built.
+//
+// Promo Pack 3 icons (docs/promo-pack-rules.md):
+//   memory: true (per card) - the chip icon, on both faces of all 18. The faction
+//     privilege needs no Home Bernal and the card keeps its faceup side.
+//   groundCrew: true (per FACE) - the figure with two batons. That side starts
+//     faceup. All 18 fronts carry it, no back does.
+// Both come from the "@Ground Crew" / "@Memory" columns of the "cool - crew cards"
+// sheet (the print data).
+// Every face needs M2 (owner 2026-12-29), plus whatever its own text uses.
 export const PROMO_CREW = [
   {
     id: 'crew_brin',
+    memory: true,
     color: '#a8d8c0',
     faces: {
-      primary:   { name: 'BRIN', role: 'Faction E', bonus: 'THERMAL RESEARCH', blurb: 'Your radiators have 2 extra Rad-Hard during a Belt Roll.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Pengorbitan RX-1000', thrustMN: 0.75, specImpKs: 0.29, thrust: 11, fuelPerBurn: 14, afterburn: 2, dirt: true } },
-      secondary: { name: 'BRIN', role: 'Faction E', bonus: 'THERMAL LABS', blurb: 'As a 1/turn free action, flip a radiator at your Colony/Bernal to its heavy side.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Pengorbitan RX-1000', thrustMN: 0.75, specImpKs: 0.29, thrust: 11, fuelPerBurn: 14, afterburn: 2, dirt: true } },
+      primary:   { groundCrew: true, needsModules: ['M2'], name: 'BRIN', role: 'Faction E', bonus: 'THERMAL RESEARCH', blurb: 'Your radiators have 2 extra Rad-Hard during a Belt Roll.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Pengorbitan RX-1000', thrustMN: 0.75, specImpKs: 0.29, thrust: 11, fuelPerBurn: 14, afterburn: 2, dirt: true } },
+      secondary: { needsModules: ['M2'], name: 'BRIN', role: 'Faction E', bonus: 'THERMAL LABS', blurb: 'As a 1/turn free action, flip a radiator at your Colony/Bernal to its heavy side.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Pengorbitan RX-1000', thrustMN: 0.75, specImpKs: 0.29, thrust: 11, fuelPerBurn: 14, afterburn: 2, dirt: true } },
     },
   },
   {
     id: 'crew_the_sea_peoples',
+    memory: true,
     color: '#fccc00',
     faces: {
-      primary:   { needsModules: ['M4'], name: 'The Sea Peoples', role: 'Faction H', bonus: 'COURIER', blurb: 'Connections (4B2f).', mass: 1, radHardness: 4, isru: 4, prospector: 'buggy', thruster: { name: 'Fúú S010', thrustMN: 0.45, specImpKs: 0.46, thrust: 14, fuelPerBurn: 8, afterburn: 2 } },
-      secondary: { needsModules: ['M0'], name: 'The Sea Peoples', role: 'Faction H', bonus: 'POWER BROKERS', blurb: 'After you pay FINAO, gain 1 Aqua per Seniority Disk on the Assembly (max half FINAO paid, round down).', mass: 1, radHardness: 4, isru: 4, prospector: 'buggy', thruster: { name: 'Fúú S010', thrustMN: 0.45, specImpKs: 0.46, thrust: 14, fuelPerBurn: 8, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2', 'M4'], name: 'The Sea Peoples', role: 'Faction H', bonus: 'COURIER', blurb: 'Connections (4B2f).', mass: 1, radHardness: 4, isru: 4, prospector: 'buggy', thruster: { name: 'Fúú S010', thrustMN: 0.45, specImpKs: 0.46, thrust: 14, fuelPerBurn: 8, afterburn: 2 } },
+      secondary: { needsModules: ['M0', 'M2'], name: 'The Sea Peoples', role: 'Faction H', bonus: 'POWER BROKERS', blurb: 'After you pay FINAO, gain 1 Aqua per Seniority Disk on the Assembly (max half FINAO paid, round down).', mass: 1, radHardness: 4, isru: 4, prospector: 'buggy', thruster: { name: 'Fúú S010', thrustMN: 0.45, specImpKs: 0.46, thrust: 14, fuelPerBurn: 8, afterburn: 2 } },
     },
   },
   {
     id: 'crew_the_martian_way',
+    memory: true,
     color: '#e3e0d4',
     faces: {
-      primary:   { name: 'The Martian Way', role: 'Faction D', bonus: 'ROCKETEERS', blurb: 'Immune to pad explosions/space debris; -2 to Belt Rolls for Earth zone Radiation Belts.', mass: 1, radHardness: 4, isru: 3, prospector: 'missile', thruster: { name: 'Mabel-Dore', thrustMN: 6.2, specImpKs: 0.52, thrust: 14, fuelPerBurn: 7, afterburn: 2 } },
-      secondary: { name: 'The Martian Way', role: 'Faction D', bonus: 'TAILINGS REMINING', blurb: 'If this Crew is colocated, can produce ET products of Spectral Type C at any Factory.', mass: 1, radHardness: 4, isru: 3, prospector: 'missile', thruster: { name: 'Mabel-Dore', thrustMN: 6.2, specImpKs: 0.52, thrust: 14, fuelPerBurn: 7, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], name: 'The Martian Way', role: 'Faction D', bonus: 'ROCKETEERS', blurb: 'Immune to pad explosions/space debris; -2 to Belt Rolls for Earth zone Radiation Belts.', mass: 1, radHardness: 4, isru: 3, prospector: 'missile', thruster: { name: 'Mabel-Dore', thrustMN: 6.2, specImpKs: 0.52, thrust: 14, fuelPerBurn: 7, afterburn: 2 } },
+      secondary: { needsModules: ['M2'], name: 'The Martian Way', role: 'Faction D', bonus: 'TAILINGS REMINING', blurb: 'If this Crew is colocated, can produce ET products of Spectral Type C at any Factory.', mass: 1, radHardness: 4, isru: 3, prospector: 'missile', thruster: { name: 'Mabel-Dore', thrustMN: 6.2, specImpKs: 0.52, thrust: 14, fuelPerBurn: 7, afterburn: 2 } },
     },
   },
   {
     id: 'crew_jaxa',
+    memory: true,
     color: '#c09cc0',
     faces: {
-      primary:   { needsModules: ['M4'], name: 'JAXA', role: 'Faction C', bonus: 'FUTURISTS', blurb: 'When you start a contract auction, you may bid 6 years and immediately win the auction.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Omicron-S', thrustMN: 1.62, specImpKs: 0.46, thrust: 12, fuelPerBurn: 8, afterburn: 2 } },
-      secondary: { needsModules: ['M4'], name: 'JAXA', role: 'Faction C', bonus: 'STARCHILD', blurb: 'Ignore BEO Colony requirements. As a 1/turn free action, flip one of your augmentations to its other side.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Omicron-S', thrustMN: 1.62, specImpKs: 0.46, thrust: 12, fuelPerBurn: 8, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2', 'M4'], name: 'JAXA', role: 'Faction C', bonus: 'FUTURISTS', blurb: 'When you start a contract auction, you may bid 6 years and immediately win the auction.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Omicron-S', thrustMN: 1.62, specImpKs: 0.46, thrust: 12, fuelPerBurn: 8, afterburn: 2 } },
+      secondary: { needsModules: ['M2', 'M4'], name: 'JAXA', role: 'Faction C', bonus: 'STARCHILD', blurb: 'Ignore BEO Colony requirements. As a 1/turn free action, flip one of your augmentations to its other side.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Omicron-S', thrustMN: 1.62, specImpKs: 0.46, thrust: 12, fuelPerBurn: 8, afterburn: 2 } },
     },
   },
   {
     id: 'crew_space_force',
+    memory: true,
     color: '#c09cc0',
     faces: {
-      primary:   { needsModules: ['M1'], name: 'Space Force', role: 'Faction C', bonus: 'LIFE RAFT', blurb: 'May move as a Freighter (1B4) if the stack Wet Mass is less than 5 & doesn\'t contain a glory chit.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Falcon X', thrustMN: 7.13, specImpKs: 0.4, thrust: 14, fuelPerBurn: 10, afterburn: 2 } },
-      secondary: { needsModules: ['M1'], name: 'Space Force', role: 'Faction C', bonus: 'LIFEBOAT', blurb: 'May move as a Freighter (1B4) if the stack Wet Mass is less than 7.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Falcon X', thrustMN: 7.13, specImpKs: 0.4, thrust: 14, fuelPerBurn: 10, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M1', 'M2'], name: 'Space Force', role: 'Faction C', bonus: 'LIFE RAFT', blurb: 'May move as a Freighter (1B4) if the stack Wet Mass is less than 5 & doesn\'t contain a glory chit.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Falcon X', thrustMN: 7.13, specImpKs: 0.4, thrust: 14, fuelPerBurn: 10, afterburn: 2 } },
+      secondary: { needsModules: ['M1', 'M2'], name: 'Space Force', role: 'Faction C', bonus: 'LIFEBOAT', blurb: 'May move as a Freighter (1B4) if the stack Wet Mass is less than 7.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Falcon X', thrustMN: 7.13, specImpKs: 0.4, thrust: 14, fuelPerBurn: 10, afterburn: 2 } },
     },
   },
   {
     id: 'crew_aeb',
+    memory: true,
     color: '#c09cc0',
     faces: {
-      primary:   { needsModules: ['M0'], name: 'AEB', role: 'Faction B', bonus: 'AMBASSADOR', blurb: 'During lobby, may move a delegate into centrist instead of Decommission.', mass: 1, radHardness: 5, isru: 4, prospector: 'missile', thruster: { name: 'O’Bean II-A', thrustMN: 0.92, specImpKs: 0.46, thrust: 11, fuelPerBurn: 8, afterburn: 2 } },
-      secondary: { needsModules: ['M0'], name: 'AEB', role: 'Faction B', bonus: 'RABBLE-ROUSER', blurb: 'When you lobby authority in season blue, you may end or initiate anarchy.', mass: 1, radHardness: 5, isru: 4, prospector: 'missile', thruster: { name: 'O’Bean III', thrustMN: 0.98, specImpKs: 0.52, thrust: 11, fuelPerBurn: 8, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M0', 'M2'], name: 'AEB', role: 'Faction B', bonus: 'AMBASSADOR', blurb: 'During lobby, may move a delegate into centrist instead of Decommission.', mass: 1, radHardness: 5, isru: 4, prospector: 'missile', thruster: { name: 'O’Bean II-A', thrustMN: 0.92, specImpKs: 0.46, thrust: 11, fuelPerBurn: 8, afterburn: 2 } },
+      secondary: { needsModules: ['M0', 'M2'], name: 'AEB', role: 'Faction B', bonus: 'RABBLE-ROUSER', blurb: 'When you lobby authority in season blue, you may end or initiate anarchy.', mass: 1, radHardness: 5, isru: 4, prospector: 'missile', thruster: { name: 'O’Bean III', thrustMN: 0.98, specImpKs: 0.52, thrust: 11, fuelPerBurn: 8, afterburn: 2 } },
     },
   },
   {
     id: 'crew_explorers_without_borders',
+    memory: true,
     color: '#b40054',
     faces: {
-      primary:   { needsModules: ['M2'], notRecommendedWithModule: 'M5', name: 'Explorers Without Borders', role: 'Faction M', bonus: 'SHUTTLES', blurb: '1/turn you may cargo transfer Aqua from your Bank to an operational thruster in a Home Orbit or LEO.', mass: 1, radHardness: 3, isru: 4, prospector: 'missile', thruster: { name: 'Vulcan Centaur RL10E', thrustMN: 0.215, specImpKs: 0.46, thrust: 9, fuelPerBurn: 8, afterburn: 2 } },
-      secondary: { needsModules: ['M1'], notRecommendedWithModule: 'M5', name: 'Explorers Without Borders', role: 'Faction M', bonus: 'ISO-SHUTTLES', blurb: 'If you have an isotope in your Bank or isovault, pay 10 less Aqua/1 less isotope when boosting (min 0).', mass: 1, radHardness: 3, isru: 4, prospector: 'missile', thruster: { name: 'Vulcan Centaur RL10E', thrustMN: 0.215, specImpKs: 0.46, thrust: 9, fuelPerBurn: 8, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], notRecommendedWithModule: 'M5', name: 'Explorers Without Borders', role: 'Faction M', bonus: 'SHUTTLES', blurb: '1/turn you may cargo transfer Aqua from your Bank to an operational thruster in a Home Orbit or LEO.', mass: 1, radHardness: 3, isru: 4, prospector: 'missile', thruster: { name: 'Vulcan Centaur RL10E', thrustMN: 0.215, specImpKs: 0.46, thrust: 9, fuelPerBurn: 8, afterburn: 2 } },
+      secondary: { needsModules: ['M1', 'M2'], notRecommendedWithModule: 'M5', name: 'Explorers Without Borders', role: 'Faction M', bonus: 'ISO-SHUTTLES', blurb: 'If you have an isotope in your Bank or isovault, pay 10 less Aqua/1 less isotope when boosting (min 0).', mass: 1, radHardness: 3, isru: 4, prospector: 'missile', thruster: { name: 'Vulcan Centaur RL10E', thrustMN: 0.215, specImpKs: 0.46, thrust: 9, fuelPerBurn: 8, afterburn: 2 } },
     },
   },
   {
     id: 'crew_baltimore_gun_club',
+    memory: true,
     color: '#b40054',
     faces: {
-      primary:   { name: 'Baltimore Gun Club', role: 'Faction L', bonus: 'WATER ARCJET', blurb: 'Colocated thruster gets a bonus burn if it starts its move at LEO.', mass: 2, radHardness: 5, isru: 4, prospector: 'raygun', thruster: null },
-      secondary: { name: 'Baltimore Gun Club', role: 'Faction L', bonus: 'HYDROGEN ARCJET', blurb: 'Colocated thruster gets a bonus burn if it starts its move at LEO, your Anchored Bernal, or your Factory.', mass: 2, radHardness: 5, isru: 4, prospector: 'raygun', thruster: null },
+      primary:   { groundCrew: true, needsModules: ['M2'], name: 'Baltimore Gun Club', role: 'Faction L', bonus: 'WATER ARCJET', blurb: 'Colocated thruster gets a bonus burn if it starts its move at LEO.', mass: 2, radHardness: 5, isru: 4, prospector: 'raygun', thruster: null },
+      secondary: { needsModules: ['M2'], name: 'Baltimore Gun Club', role: 'Faction L', bonus: 'HYDROGEN ARCJET', blurb: 'Colocated thruster gets a bonus burn if it starts its move at LEO, your Anchored Bernal, or your Factory.', mass: 2, radHardness: 5, isru: 4, prospector: 'raygun', thruster: null },
     },
   },
   {
     id: 'crew_african_union_space_directorate',
+    memory: true,
     color: '#fccc00',
     faces: {
-      primary:   { needsModules: ['M0'], name: 'African Union Space Directorate', role: 'Faction A', bonus: 'EMISSARIES', blurb: 'On your turn, you may treat any or all Ideologies tied for the most delegates as the Active Law.', mass: 1, radHardness: 4, isru: 4, prospector: 'buggy', thruster: { name: 'Uru Anga A01', thrustMN: 1.51, specImpKs: 0.42, thrust: 12, fuelPerBurn: 9, afterburn: 2 } },
-      secondary: { needsModules: ['M0'], name: 'African Union Space Directorate', role: 'Faction A', bonus: 'ARBITER', blurb: 'At the start of your turn you may perform a vote tally. Your vote tallies may treat your delegates as 2 delegates each.', mass: 1, radHardness: 4, isru: 4, prospector: 'buggy', thruster: { name: 'Uru Anga A01', thrustMN: 1.51, specImpKs: 0.42, thrust: 12, fuelPerBurn: 9, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M0', 'M2'], name: 'African Union Space Directorate', role: 'Faction A', bonus: 'EMISSARIES', blurb: 'On your turn, you may treat any or all Ideologies tied for the most delegates as the Active Law.', mass: 1, radHardness: 4, isru: 4, prospector: 'buggy', thruster: { name: 'Uru Anga A01', thrustMN: 1.51, specImpKs: 0.42, thrust: 12, fuelPerBurn: 9, afterburn: 2 } },
+      secondary: { needsModules: ['M0', 'M2'], name: 'African Union Space Directorate', role: 'Faction A', bonus: 'ARBITER', blurb: 'At the start of your turn you may perform a vote tally. Your vote tallies may treat your delegates as 2 delegates each.', mass: 1, radHardness: 4, isru: 4, prospector: 'buggy', thruster: { name: 'Uru Anga A01', thrustMN: 1.51, specImpKs: 0.42, thrust: 12, fuelPerBurn: 9, afterburn: 2 } },
     },
   },
   {
     id: 'crew_leo_workers_union',
+    memory: true,
     color: '#a8d8c0',
     faces: {
-      primary:   { name: 'LEO Workers’ Union', role: 'Faction H', bonus: 'COLLECTIVE BARGAINING', blurb: 'Receive 2 Aqua at game start. You may commit Murder/Suicide.', mass: 1, radHardness: 3, isru: 4, prospector: 'missile', thruster: { name: 'Angara A5', thrustMN: 7.68, specImpKs: 0.34, thrust: 14, fuelPerBurn: 11, afterburn: 2 } },
-      secondary: { name: 'LEO Workers’ Union', role: 'Faction H', bonus: 'SITDOWN', blurb: 'Factory hijack; works even if another player’s Humans are present. You choose 1st Player.', mass: 1, radHardness: 3, isru: 4, prospector: 'missile', thruster: { name: 'Angara A6', thrustMN: 7.68, specImpKs: 0.34, thrust: 14, fuelPerBurn: 11, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], name: 'LEO Workers’ Union', role: 'Faction H', bonus: 'COLLECTIVE BARGAINING', blurb: 'Receive 2 Aqua at game start. You may commit Murder/Suicide.', mass: 1, radHardness: 3, isru: 4, prospector: 'missile', thruster: { name: 'Angara A5', thrustMN: 7.68, specImpKs: 0.34, thrust: 14, fuelPerBurn: 11, afterburn: 2 } },
+      secondary: { needsModules: ['M2'], name: 'LEO Workers’ Union', role: 'Faction H', bonus: 'SITDOWN', blurb: 'Factory hijack; works even if another player’s Humans are present. You choose 1st Player.', mass: 1, radHardness: 3, isru: 4, prospector: 'missile', thruster: { name: 'Angara A6', thrustMN: 7.68, specImpKs: 0.34, thrust: 14, fuelPerBurn: 11, afterburn: 2 } },
     },
   },
   {
     id: 'crew_makers_guild',
+    memory: true,
     color: '#9c9c9c',
     faces: {
-      primary:   { needsModules: ['M2'], notRecommendedWithModule: 'M5', name: 'Makers Guild', role: 'Faction J', bonus: 'OFFWORLD TRADE NEXUS', blurb: 'If you have either a Factory or Anchored Bernal, gain Bernal Profits.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'NCC 1702-A', thrustMN: 8.47, specImpKs: 0.4, thrust: 14, fuelPerBurn: 9, afterburn: 2 } },
-      secondary: { name: 'Makers Guild', role: 'Faction J', bonus: 'TRADE PORT', blurb: 'At the start of your turn, you may discard 2 cards to take the top card of a patent queue.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'NCC 1702-A', thrustMN: 8.47, specImpKs: 0.4, thrust: 14, fuelPerBurn: 9, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], notRecommendedWithModule: 'M5', name: 'Makers Guild', role: 'Faction J', bonus: 'OFFWORLD TRADE NEXUS', blurb: 'If you have either a Factory or Anchored Bernal, gain Bernal Profits.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'NCC 1702-A', thrustMN: 8.47, specImpKs: 0.4, thrust: 14, fuelPerBurn: 9, afterburn: 2 } },
+      secondary: { needsModules: ['M2'], name: 'Makers Guild', role: 'Faction J', bonus: 'TRADE PORT', blurb: 'At the start of your turn, you may discard 2 cards to take the top card of a patent queue.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'NCC 1702-A', thrustMN: 8.47, specImpKs: 0.4, thrust: 14, fuelPerBurn: 9, afterburn: 2 } },
     },
   },
   {
     id: 'crew_new_pilgrims',
+    memory: true,
     color: '#9c9c9c',
     faces: {
-      primary:   { name: 'New Pilgrims', role: 'Faction K', bonus: 'REFUGEE', blurb: 'May industrialize an opponent\'s Claim (not a Felony); both may use the Factory (even if this card is flipped).', mass: 1, radHardness: 5, isru: 4, prospector: 'buggy', thruster: { name: 'Liberty Rockoon', thrustMN: 1.34, specImpKs: 0.43, thrust: 12, fuelPerBurn: 9, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], name: 'New Pilgrims', role: 'Faction K', bonus: 'REFUGEE', blurb: 'May industrialize an opponent\'s Claim (not a Felony); both may use the Factory (even if this card is flipped).', mass: 1, radHardness: 5, isru: 4, prospector: 'buggy', thruster: { name: 'Liberty Rockoon', thrustMN: 1.34, specImpKs: 0.43, thrust: 12, fuelPerBurn: 9, afterburn: 2 } },
       secondary: { needsModules: ['M2'], name: 'New Pilgrims', role: 'Faction K', bonus: 'IMMIGRANT', blurb: 'When exomigrating, may first name a specialty to search the chosen queue for the 1st Human with that specialty (if any), then shuffle.', mass: 1, radHardness: 5, isru: 4, prospector: 'buggy', thruster: { name: 'Liberty Rockoon', thrustMN: 1.34, specImpKs: 0.43, thrust: 12, fuelPerBurn: 9, afterburn: 2 } },
     },
   },
   {
     id: 'crew_utopia_inc',
+    memory: true,
     color: '#fccc00',
     faces: {
-      primary:   { requiresModule: 'M5', name: 'Utopia, Inc.', role: 'Faction F', bonus: 'EXECUTIVE DISCOUNT', blurb: 'When paying for a company service, you may use the price listed immediately to the right of the company’s current price.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Meso-Pangea aerospike', thrustMN: 0.4, specImpKs: 0.44, thrust: 10, fuelPerBurn: 8, afterburn: 2 } },
-      secondary: { name: 'Utopia, Inc.', role: 'Faction F', bonus: 'PIGGYBACK', blurb: 'Whenever an opponent boosts cards, you may immediately boost cards up to the mass of the cards boosted, for free.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Meso-Pangea aerospike', thrustMN: 0.4, specImpKs: 0.44, thrust: 10, fuelPerBurn: 8, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], requiresModule: 'M5', name: 'Utopia, Inc.', role: 'Faction F', bonus: 'EXECUTIVE DISCOUNT', blurb: 'When paying for a company service, you may use the price listed immediately to the right of the company’s current price.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Meso-Pangea aerospike', thrustMN: 0.4, specImpKs: 0.44, thrust: 10, fuelPerBurn: 8, afterburn: 2 } },
+      secondary: { needsModules: ['M2'], name: 'Utopia, Inc.', role: 'Faction F', bonus: 'PIGGYBACK', blurb: 'Whenever an opponent boosts cards, you may immediately boost cards up to the mass of the cards boosted, for free.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Meso-Pangea aerospike', thrustMN: 0.4, specImpKs: 0.44, thrust: 10, fuelPerBurn: 8, afterburn: 2 } },
     },
   },
   {
     id: 'crew_galahad_group',
+    memory: true,
     color: '#e3e0d4',
     faces: {
-      primary:   { name: 'Galahad Group', role: 'Faction G', bonus: 'HEROIC', blurb: 'This character can carry any number of glory chits. You may lobby honor without losing a delegate.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Nakamoto-1', thrustMN: 16.3, specImpKs: 0.39, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], name: 'Galahad Group', role: 'Faction G', bonus: 'HEROIC', blurb: 'This character can carry any number of glory chits. You may lobby honor without losing a delegate.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Nakamoto-1', thrustMN: 16.3, specImpKs: 0.39, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
       secondary: { needsModules: ['M2'], name: 'Galahad Group', role: 'Faction G', bonus: 'QUEST', blurb: 'During exomigration, your Human Colonist may appear at any Colony in a zone for which you hold a glory chit.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Nakamoto-1', thrustMN: 16.3, specImpKs: 0.39, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
     },
   },
   {
     id: 'crew_brotherhood_of_cryptobankers',
+    memory: true,
     color: '#b40054',
     faces: {
-      primary:   { requiresModule: 'M5', name: 'Brotherhood of Cryptobankers', role: 'Faction M', bonus: 'SILENT PARTNER', blurb: 'You may angel a company by paying its minimum share value, instead of the usual double cost.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Roton C-9 rotating annular aerospike', thrustMN: 2.2, specImpKs: 0.34, thrust: 12, fuelPerBurn: 11, afterburn: 2 } },
-      secondary: { requiresModule: 'M5', name: 'Brotherhood of Cryptobankers', role: 'Faction M', bonus: 'CHAIRMAN’S CUT', blurb: 'Each time you reinvest a company you chair, gain 1 dividend payout (not multiplied by the number of shares you own).', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Roton C-9 rotating annular aerospike', thrustMN: 2.2, specImpKs: 0.34, thrust: 12, fuelPerBurn: 11, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], requiresModule: 'M5', name: 'Brotherhood of Cryptobankers', role: 'Faction M', bonus: 'SILENT PARTNER', blurb: 'You may angel a company by paying its minimum share value, instead of the usual double cost.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Roton C-9 rotating annular aerospike', thrustMN: 2.2, specImpKs: 0.34, thrust: 12, fuelPerBurn: 11, afterburn: 2 } },
+      secondary: { needsModules: ['M2'], requiresModule: 'M5', name: 'Brotherhood of Cryptobankers', role: 'Faction M', bonus: 'CHAIRMAN’S CUT', blurb: 'Each time you reinvest a company you chair, gain 1 dividend payout (not multiplied by the number of shares you own).', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Roton C-9 rotating annular aerospike', thrustMN: 2.2, specImpKs: 0.34, thrust: 12, fuelPerBurn: 11, afterburn: 2 } },
     },
   },
   {
     id: 'crew_verisai',
+    memory: true,
     color: '#9c9c9c',
     faces: {
-      primary:   { requiresModule: 'M5', name: 'VerisAI', role: 'Faction J', bonus: 'INCUBATOR', blurb: 'When you splinter a company, you may place it on the same row of the stock market as its parent company.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Launch-GPR 5e', thrustMN: 14.9, specImpKs: 0.4, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
-      secondary: { name: 'VerisAI', role: 'Faction J', bonus: 'CAVITATION ENGINEERS', blurb: '[Ignore Aerobrake] once per turn.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Launch-GPR 5e', thrustMN: 14.9, specImpKs: 0.4, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], requiresModule: 'M5', name: 'VerisAI', role: 'Faction J', bonus: 'INCUBATOR', blurb: 'When you splinter a company, you may place it on the same row of the stock market as its parent company.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Launch-GPR 5e', thrustMN: 14.9, specImpKs: 0.4, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
+      secondary: { needsModules: ['M2'], name: 'VerisAI', role: 'Faction J', bonus: 'CAVITATION ENGINEERS', blurb: '[Ignore Aerobrake] once per turn.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Launch-GPR 5e', thrustMN: 14.9, specImpKs: 0.4, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
     },
   },
   {
     id: 'crew_heliocentricity',
+    memory: true,
     color: '#a8d8c0',
     faces: {
-      primary:   { name: 'Heliocentricity', role: 'Faction F', bonus: 'WEAK STABILITY BOUNDARY', blurb: 'After its Stack moves, you may activate this thruster to coast as a second movement.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Sundiver', thrustMN: 12.2, specImpKs: 0.46, thrust: 15, fuelPerBurn: 8, afterburn: 2 } },
-      secondary: { name: 'Heliocentricity', role: 'Faction F', bonus: 'POWER SERIES CHAOS MODEL', blurb: 'Immune to Hazards mentioning geysers, rings, spin, and winds.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Sundiver', thrustMN: 12.2, specImpKs: 0.46, thrust: 15, fuelPerBurn: 8, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], name: 'Heliocentricity', role: 'Faction F', bonus: 'WEAK STABILITY BOUNDARY', blurb: 'After its Stack moves, you may activate this thruster to coast as a second movement.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Sundiver', thrustMN: 12.2, specImpKs: 0.46, thrust: 15, fuelPerBurn: 8, afterburn: 2 } },
+      secondary: { needsModules: ['M2'], name: 'Heliocentricity', role: 'Faction F', bonus: 'POWER SERIES CHAOS MODEL', blurb: 'Immune to Hazards mentioning geysers, rings, spin, and winds.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'Sundiver', thrustMN: 12.2, specImpKs: 0.46, thrust: 15, fuelPerBurn: 8, afterburn: 2 } },
     },
   },
   {
     id: 'crew_cerulean',
+    memory: true,
     color: '#e3e0d4',
     faces: {
-      primary:   { notRecommendedWithModule: 'M5', name: 'Cerulean', role: 'Faction D', bonus: 'BLUE PLANET', blurb: 'If ending turn on an aerobrake Hazard, cost of FINAO = 1 Aqua, which gains 1 FT.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'New Glenn', thrustMN: 17.1, specImpKs: 0.39, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
-      secondary: { name: 'Cerulean', role: 'Faction D', bonus: 'DOWSERS', blurb: 'When ISRU refueling for water, refuel at an ISRU = 0.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'New Glenn', thrustMN: 17.1, specImpKs: 0.39, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
+      primary:   { groundCrew: true, needsModules: ['M2'], notRecommendedWithModule: 'M5', name: 'Cerulean', role: 'Faction D', bonus: 'BLUE PLANET', blurb: 'If ending turn on an aerobrake Hazard, cost of FINAO = 1 Aqua, which gains 1 FT.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'New Glenn', thrustMN: 17.1, specImpKs: 0.39, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
+      secondary: { needsModules: ['M2'], name: 'Cerulean', role: 'Faction D', bonus: 'DOWSERS', blurb: 'When ISRU refueling for water, refuel at an ISRU = 0.', mass: 1, radHardness: 4, isru: 4, prospector: 'missile', thruster: { name: 'New Glenn', thrustMN: 17.1, specImpKs: 0.39, thrust: 15, fuelPerBurn: 9, afterburn: 2 } },
     },
   },
 ];
@@ -319,3 +346,27 @@ export const CREW_FACES = [...CREW, ...PROMO_CREW].flatMap((card) => (
     faces: { primary: card.faces[faceKey] },
   }))
 ));
+
+// ---- Promo Pack 3 icons (shared by the engine, the crew picker and the cards)
+export function crewHasMemory(cardId) {
+  const card = CREW_BY_ID[cardId];
+  return !!(card && card.memory);
+}
+// The side a crew must start on: the one face with the Ground Crew icon, or null
+// when neither or both carry it (the player chooses).
+export function crewGroundSide(cardId) {
+  const f = (CREW_BY_ID[cardId] || {}).faces || {};
+  const a = !!(f.primary && f.primary.groundCrew);
+  const b = !!(f.secondary && f.secondary.groundCrew);
+  return a === b ? null : (a ? 'primary' : 'secondary');
+}
+// Icons on one face, in drawing order: 'ground', then 'memory'.
+export function crewFaceMarks(cardId, faceKey) {
+  const card = CREW_BY_ID[cardId];
+  const face = card && card.faces && card.faces[faceKey];
+  if (!face) return [];
+  const out = [];
+  if (face.groundCrew) out.push('ground');
+  if (card.memory) out.push('memory');
+  return out;
+}
