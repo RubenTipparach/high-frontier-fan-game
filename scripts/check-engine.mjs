@@ -4912,6 +4912,19 @@ check('Solar Cell Bernal: HOME +1 on the white face, +2 on the Lab side, never +
   return 'white +1 at home only; Lab +2 anywhere';
 });
 
+// Owner 2026-12-28: 0.89 water on a dry-6 stack is wet 6.89, between 6 1/2 and
+// 7. The wet chit has not reached 7, so it rounds DOWN to 6 1/2: one fuel step,
+// not the two the old nearest-node snap gave.
+check('a wet mass between nodes rounds down to the node below it', () => {
+  const r = (d, w) => blackStepsBetween(d, w);
+  assert(r(6, 6 + 8 / 9) === 1, `wet 6.89 on dry 6: ${r(6, 6 + 8 / 9)} fuel steps, want 1`);
+  assert(r(1, 1 + 8 / 9) === 8, `wet 1 8/9 on dry 1 (an exact node) still 8: ${r(1, 1 + 8 / 9)}`);
+  assert(r(6, 7) === 2 && r(6, 6.5) === 1, 'exact nodes 7 and 6 1/2 unchanged');
+  assert(r(4, 4.6666) === 2, `a float-short 4 2/3 still counts as 4 2/3: ${r(4, 4.6666)}`);
+  assert(Math.abs(walkBlackDown(6 + 8 / 9, 1) - 6) < 1e-9, 'one burn from wet 6.89 lands on dry 6');
+  return 'wet 6.89 on dry 6 reads 1 fuel step; exact nodes unchanged';
+});
+
 check('MOONCABLE pipes at most 7 tanks, and only once a turn', () => {
   const st = mooncableGame();
   const first = dirtRefuel(st, 99);

@@ -39,23 +39,22 @@ export const NODES = (() => {
 const BY_MASS = new Map(NODES.map((n) => [Math.round(n.mass * 1e6), n]));
 export const at = (mass) => BY_MASS.get(Math.round(mass * 1e6)) || null;
 
-// Snap an arbitrary (possibly fractional / float-truncated) mass to the CLOSEST
-// node on the ladder by mass distance. Ties resolve toward the HIGHER-mass node
-// (more fuel), so a value halfway between 4 1/3 and 4 2/3 lands on 4 2/3. This
-// is the robust fallback when the exact node lookup misses - either float
-// rounding (4.6667 stored vs the exact 4 2/3 = 4.66666...) or a mid-tween
-// display value sitting between two fuel-step nodes. The old fallback rounded
-// to the nearest INTEGER node, which jumped 4.5 up to 5 instead of 4 2/3.
+// Snap an arbitrary (possibly fractional) mass to a node on the ladder by
+// ROUNDING DOWN: the highest node at or below the mass. A wet chit that sits
+// between nodes has not reached the upper one, so its water only buys the steps
+// below it (owner 2026-12-28: 0.89 water on dry 6 is wet 6.89 and must sit on
+// 6 1/2, one fuel step - snapping to the NEAREST node put it on 7 and read two).
+// A small tolerance keeps a float-truncated exact node (4.6666 for 4 2/3) on
+// its own node; the smallest gap on the ladder is 1/9, far above it.
+const SNAP_EPS = 1e-3;
 export function nearestNode(mass) {
   const exact = at(mass);
   if (exact) return exact;
   const clamped = Math.max(MIN_DRY, Math.min(MAX_WET, Number(mass) || MIN_DRY));
-  let best = null, bestD = Infinity;
+  let best = NODES[0];
   for (const n of NODES) {
-    const d = Math.abs(n.mass - clamped);
-    if (d < bestD - 1e-9 || (best && Math.abs(d - bestD) <= 1e-9 && n.mass > best.mass)) {
-      best = n; bestD = d;
-    }
+    if (n.mass <= clamped + SNAP_EPS) best = n;
+    else break;
   }
   return best;
 }

@@ -128,7 +128,7 @@ import { futureGoalForCard, checkFutureGoal, CENTAUR_SITE_IDS, GREEK_CAMP_IDS, T
 // M2 Colonist powers (FINAO halved etc.) - the same flags the engine reads.
 import { colonistPower } from '../../data/colonist-abilities.js';
 import { openBernalStackModal, openBernalFuelTank } from './bernal-modal.js';
-import { initContractsUi, closeContractsPanel, contractSpaceName, contractsBeforeEndTurn, setContractAuctionMinimized, refreshContractsUi, abandonBlock, contractFeeDue, payContractFee, abandonContract, timepieceBadge, renderContractAuctionStep, openCompletedContracts, openBankTab, openAugmentWizard, firstAugmentShape } from './contracts-ui.js';
+import { initContractsUi, closeContractsPanel, contractSpaceName, contractsBeforeEndTurn, setContractAuctionMinimized, refreshContractsUi, abandonBlock, contractFeeDue, payContractFee, abandonContract, timepieceBadge, renderContractAuctionStep, canStartContractAuction, openCompletedContracts, openBankTab, openAugmentWizard, firstAugmentShape } from './contracts-ui.js';
 import { starshipHexSvg, starshipTokenSvg } from './starship-chit.js';
 import { getBernalSprite } from './bernal-sprite.js';
 import { fuelTankCylinderMarkup, fuelTransferSectionMarkup } from './fuel-tank-view.js';
@@ -1127,6 +1127,7 @@ function applySnapshot(snapshot, seq) {
   renderOnlineAuction(snapshot.auction);
   // M4: the Contracts tag / panel and the contract auction overlay.
   refreshContractsUi();
+  maybeResumeContractStep();
   // Guided tutorial: when the acquire (second) auction closes with the won part
   // now in hand, drop the Card Market pane so the player lands on the board +
   // hand to boost it (on mobile the pane covers the boost button). Tutorial
@@ -7498,6 +7499,11 @@ function assemblyModalKey(e) {
   if (e.key === 'Escape' && _assemblyModalOpen && _assemblyMode === 'view') closeAssemblyModal();
 }
 function closeAssemblyModal() {
+  // Leaving the contract step with the auction still open is a decline: keep a
+  // refresh from bringing it back this turn (maybeResumeContractStep).
+  if (_assemblyMode === 'contract' && _online && _onlineSnapshot && _onlineSnapshot.m4) {
+    try { if (canStartContractAuction()) sessionStorage.setItem(CONTRACT_STEP_DECLINED, contractStepKey()); } catch { /* private mode */ }
+  }
   _assemblyModalOpen = false;
   _assemblyMin = false;
   _assemblyMode = 'view';
@@ -8260,6 +8266,31 @@ function commitFundraise() {
   submitOnlineOp(op);
   // The snapshot apply will refresh the modal in view mode (or it can be closed).
   closeAssemblyModal();
+}
+// A refresh (or a version reload) closes the Fundraise window, and the contract
+// auction can only be started from its last step - so a player who fundraised
+// and had not yet picked lost the auction (2026-12-28). When my turn shows a
+// Fundraise with the contract auction still open, reopen the window on that
+// step: once per turn, so "No auction" or closing it is never undone by the
+// next update.
+// A step the player closed ("No auction" or the X) is remembered per tab, so a
+// refresh after declining does not ask again.
+let _contractStepResumedFor = null;
+const CONTRACT_STEP_DECLINED = 'hf-contract-step-declined';
+function contractStepKey() {
+  const s = _onlineSnapshot;
+  return s ? `${_onlineGameId}:${s.round}:${s.turn}:${s.activeIndex}` : '';
+}
+function maybeResumeContractStep() {
+  const s = _onlineSnapshot;
+  if (!_online || _spectator || !s || !s.m4 || _onlineBusy) return;
+  if (!canStartContractAuction()) return;
+  const key = contractStepKey();
+  if (_contractStepResumedFor === key) return;
+  _contractStepResumedFor = key;
+  try { if (sessionStorage.getItem(CONTRACT_STEP_DECLINED) === key) return; } catch { /* private mode */ }
+  if (_assemblyModalOpen && _assemblyMode === 'contract') return;
+  openAssemblyModal('contract');
 }
 // The Fundraise's last step in M4: pick a contract deck to auction (or none).
 // Until the Fundraise lands the step waits; if no auction is possible the
@@ -10739,7 +10770,9 @@ function humanizeOnlineOpError(code, detail) {
     colonist_limit_downsize: 'Building this colonist puts you over your limit - pick one to downsize first.',
     bad_downsize: 'That colonist is not in play - pick one of yours to downsize.',
     aero_wrong_way: 'Aerobrake paths are one-way - you can only descend through the parachute corridor, not climb out against the arrow.',
-    no_promotion_colony: 'Promote needs a Promotion Site matching the card\'s dome here: a colony (or Factory) of that class, or - for a Bernal - a colocated site of that location class.',
+    no_promotion_colony: isMySiren()
+      ? 'Siren cards promote only at a push colony or a Lab, whatever their dome.'
+      : 'Promote needs a Promotion Site matching the card\'s dome here: a colony (or Factory) of that class, or - for a Bernal - a colocated site of that location class.',
     already_promoted: 'That card is already on its Purple-Side.',
     not_promotable: 'Only a GW thruster, Freighter, Colonist, or Bernal can be promoted.',
     // --- V9 The Sirens: the solitaire D/V moon Trade ---
@@ -13913,8 +13946,10 @@ function promotedBernalAt(siteId) {
 // Full client Promotion-Site test for a non-Bernal card at `siteId`: a matching
 // colony dome OR a Lab here (2A5c). Mirror of the server's promotionSiteAt, used
 // to tint / offer the promote buttons so a Lab reads as a valid site too.
+// V9c: a Siren's cards promote only at a push colony or a Lab, whatever their
+// dome (mirror of the engine's promotionSiteAt).
 function promotionSiteAt(siteId, need) {
-  return colonyPromotesAt(siteId, need) || promotedBernalAt(siteId);
+  return colonyPromotesAt(siteId, isMySiren() ? 'Push' : need) || promotedBernalAt(siteId);
 }
 // Human-readable location for a freighter's server-slug siteId (null = LEO).
 function freighterLocLabel(fr) {
@@ -14697,7 +14732,7 @@ function openUnifiedStackInspector(stackId) {
           const siteId = getStackSiteId(stackId);
           const atSite = !!siteId && siteId !== getLeoSiteId();
           const likelyOk = promotionSiteAt(siteId, card.promotionColony);
-          const need = (card.promotionColony === 'Push') ? 'a push colony'
+          const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (card.promotionColony === 'Push') ? 'a push colony'
             : card.promotionColony ? `${card.promotionColony}-colony` : 'a colony';
           const lockedPromo = !isOnlineMyTurn();
           const promoBtn = document.createElement('button');
@@ -14873,7 +14908,7 @@ function openUnifiedStackInspector(stackId) {
           const frSite = getStackSiteId('freighter');
           const atSite = !!frSite && frSite !== getLeoSiteId();
           const likelyOk = promotionSiteAt(frSite, ucard.promotionColony);
-          const need = (ucard.promotionColony === 'Push') ? 'a push colony'
+          const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (ucard.promotionColony === 'Push') ? 'a push colony'
             : ucard.promotionColony ? `${ucard.promotionColony}-colony` : 'a colony';
           const promoBtn = document.createElement('button');
           promoBtn.type = 'button';
@@ -19834,7 +19869,7 @@ function openRocketStackModal() {
         const siteId = getStackSiteId('rocket');
         const atSite = !!siteId && siteId !== getLeoSiteId();
         const likelyOk = promotionSiteAt(siteId, card.promotionColony);
-        const need = (card.promotionColony === 'Push') ? 'a push colony'
+        const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (card.promotionColony === 'Push') ? 'a push colony'
           : card.promotionColony ? `${card.promotionColony}-colony` : 'a colony';
         const lockedPromo = !isOnlineMyTurn();
         const kindWord = isColonistCard ? 'Colonist' : 'TW thruster';
@@ -19850,7 +19885,7 @@ function openRocketStackModal() {
         promoBtn.title = lockedPromo ? 'Wait for your turn.'
           : !atSite ? 'Bring the stack to a Promotion Site first.'
           : likelyOk ? `Promote to its Purple-Side (${kindWord}) at this ${need}. Costs your operation.${isColonistCard ? ' Promoting a colonist unlocks its Future.' : ''}`
-          : `Promote to its Purple-Side. Needs ${need} here (a colony on a matching factory)${isColonistCard ? ', or a promoted anchored Bernal (Lab)' : ''}.`;
+          : `Promote to its Purple-Side. Needs ${need} here${isMySiren() ? '' : ` (a colony on a matching factory)${isColonistCard ? ', or a promoted anchored Bernal (Lab)' : ''}`}.`;
         promoBtn.addEventListener('click', async () => {
           if (promoBtn.disabled) return;
           promoBtn.disabled = true;
@@ -19904,7 +19939,7 @@ function openRocketStackModal() {
       if (_online && canConvBn && slot.face !== 'secondary') {
         const siteId = getStackSiteId('rocket');
         const atSite = !!siteId && siteId !== getLeoSiteId();
-        const need = (card.promotionColony === 'Push') ? 'a push colony'
+        const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (card.promotionColony === 'Push') ? 'a push colony'
           : card.promotionColony ? `${card.promotionColony}` : 'a matching colony';
         const lockedPromo = !isOnlineMyTurn();
         const promoBtn = document.createElement('button');
@@ -19938,7 +19973,7 @@ function openRocketStackModal() {
         const siteId = getStackSiteId('rocket');
         const atSite = !!siteId && siteId !== getLeoSiteId();
         const likelyOk = promotionSiteAt(siteId, card.promotionColony);
-        const need = (card.promotionColony === 'Push') ? 'a push colony'
+        const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (card.promotionColony === 'Push') ? 'a push colony'
           : card.promotionColony ? `${card.promotionColony}-colony` : 'a colony';
         const lockedPromo = !isOnlineMyTurn();
         const promoBtn = document.createElement('button');
@@ -31802,7 +31837,7 @@ function showSitePopupFor(site) {
       }
     }
     for (const cand of promoCands) {
-      const need = (cand.card.promotionColony === 'Push') ? 'a push colony'
+      const need = isMySiren() ? 'a push colony or a Lab (V9c)' : (cand.card.promotionColony === 'Push') ? 'a push colony'
         : cand.card.promotionColony ? `${cand.card.promotionColony}-colony` : 'a colony';
       const likelyOk = promotionSiteAt(site.id, cand.card.promotionColony);
       const kindWord = cand.unit === 'bernal' ? 'Lab'

@@ -644,7 +644,10 @@ function buildFace(card, sideName, kind, supplied, opts = {}) {
   // Promotion colony dome - FRONT (white) face only. The purple Tier-2 side is
   // already promoted, so per the published cards it drops the promotion symbol.
   if (sideName === 'primary' && card.promotionColony) {
-    face.querySelector('.card-spectral').appendChild(colonyDomeGlyph(card.promotionColony));
+    // V9c: for a Siren every card but a Bernal promotes only at a push colony
+    // (or a Lab), whatever its printed dome, so draw the dome that applies.
+    const v9c = _sirenPromotionRule && card.type !== 'bernal';
+    face.querySelector('.card-spectral').appendChild(colonyDomeGlyph(v9c ? 'Push' : card.promotionColony, { v9c }));
   }
   // M2 colonist delegate cube - FRONT face only, like the dome. A Human colonist
   // seats a delegate of its ideology colour in the Assembly when gained; robots
@@ -1120,7 +1123,11 @@ let _domeSeq = 0;
 // colony's letter - a spectral class (C/S/M/V/B/D/H) - or a beamed-power symbol
 // for "Push". Rendered on the FRONT face only: the purple side is already
 // promoted and drops the symbol.
-function colonyDomeGlyph(promo) {
+// V9c (Sirenian Promotion Colonies): set from the game while the viewer plays a
+// Siren, so their cards show the push dome they actually promote at.
+let _sirenPromotionRule = false;
+export function setSirenPromotionRule(on) { _sirenPromotionRule = !!on; }
+function colonyDomeGlyph(promo, opts = {}) {
   const p = String(promo || '').trim();
   const pl = p.toLowerCase();
   const isPush = pl === 'push';
@@ -1129,20 +1136,27 @@ function colonyDomeGlyph(promo) {
   // collide: Submarine vs spectral S, Astrobiology vs Atmospheric). Match the
   // full type name to the same glyph the map uses (render.js site flags). GW
   // thrusters / freighters keep the spectral-class letter (C/S/M/V/B/D/H).
-  const COLONY_SYMBOL = { atmospheric: '⛅', submarine: '\u{1F30A}', astrobiology: '\u{1F33F}' };
+  // Submarine is drawn, not an emoji: the blue wave emoji vanished on the blue
+  // dome (owner 2026-12-28), so it is a white breaking wave with a foam lip.
+  const COLONY_SYMBOL = { atmospheric: '⛅', astrobiology: '\u{1F33F}' };
+  const isSub = pl === 'submarine';
   const colonySym = COLONY_SYMBOL[pl];
-  const letter = (isPush || colonySym) ? '' : p.charAt(0).toUpperCase();
+  const letter = (isPush || isSub || colonySym) ? '' : p.charAt(0).toUpperCase();
   const gid = 'dome' + (_domeSeq++);
   // Letter / symbol sits low inside the dome body (dominant-baseline central +
   // text-anchor middle), a touch smaller so it reads as inside the dome.
   const inner = isPush
-    ? '<g transform="translate(0,2)" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M-4.5 -2.5 L0 2 L4.5 -2.5"/><path d="M-4.5 2.5 L0 7 L4.5 2.5"/></g>'
+    ? '<g transform="translate(0,2)" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M-4.5 2 L0 -2.5 L4.5 2"/><path d="M-4.5 7 L0 2.5 L4.5 7"/></g>'
+    : isSub
+      ? `<clipPath id="${gid}c"><path d="M-11.8 8.5A11.8 11.8 0 0 1 11.8 8.5Z"/></clipPath><path clip-path="url(#${gid}c)" fill="#ffffff" d="M-12 7.8C-8 7 -6.9 3.2 -4.6 .7C-2.2 -1.9 1.8 -2.6 4.6 -1C6.6 .1 8 1.7 8 3.3C8 4.2 6.7 4.4 6.4 3.5C6.4 4.9 4.7 5.1 4.5 3.8C4.2 4.7 2.9 4.5 3 3.4C1.4 3 .2 3.9 .5 5.2C.9 6.7 3.6 7.4 12 7.4V9H-12Z"/>`
     : colonySym
       ? `<text x="0" y="2.6" text-anchor="middle" dominant-baseline="central" font-size="12">${colonySym}</text>`
       : `<text x="0" y="3.6" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff" stroke="#0e3f4f" stroke-width="0.7" paint-order="stroke">${escapeText(letter)}</text>`;
-  const tip = isPush
-    ? 'Promotion: flips to its purple side at a push-sat colony.'
-    : `Promotion: flips to its purple side at a ${p} colony.`;
+  const tip = opts.v9c
+    ? 'Promotion (V9c, Sirens): flips to its purple side only at a push colony or a Lab, whatever its printed dome.'
+    : isPush
+      ? 'Promotion: flips to its purple side at a push-sat colony.'
+      : `Promotion: flips to its purple side at a ${p} colony.`;
   const str = `<svg viewBox="-15 -14 30 29" class="colony-dome-glyph" data-tip="${escapeText(tip)}">`
     + `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46c4df"/><stop offset="1" stop-color="#15697f"/></linearGradient></defs>`
     + '<ellipse cx="0" cy="8.5" rx="13" ry="3" fill="#0c4554"/>'
