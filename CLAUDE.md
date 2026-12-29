@@ -309,9 +309,12 @@ per room and carried into the game state as a boolean (`state.m0`,
   six stay locked under M2 until one is anchored) and Anarchy still suspends it.
   The GROUND CREW icon is a per-face `groundCrew: true`: a card with it on one
   side starts on that side (`crew_starts_ground_side`) and may `FLIP_CREW` (free)
-  off it at the anchored Home Bernal, back at LEO without one. NO face carries
-  the tag yet: which sides print it must come off the physical cards, never a
-  guess. Icons: `js/game/crew-marks.js`. There is no "space crew" icon in print;
+  off it at the anchored Home Bernal, back at LEO without one. All 18 FRONTS are
+  the ground side and no back is, so a card whose front needs M4 / M5 cannot
+  start without it. Source for both icons: the `@Ground Crew` / `@Memory` columns
+  of the owner's "cool - crew cards" Google Sheet, the print data for these cards;
+  read it before asking the owner about a promo crew card. Icons:
+  `js/game/crew-marks.js`. There is no "space crew" icon in print;
   do not add one. Rules cards transcribed in `docs/promo-pack-rules.md`.
 - **Futures gate on `state.m2`.** The Futures deck physically ships in M1, but a
   Future is not playable until M2 (it needs Bernals / anchoring / the Epic-Hazard

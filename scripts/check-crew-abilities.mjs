@@ -770,15 +770,15 @@ check('promo crew: any player may pick a face whose modules the room runs', () =
   }
   eq(pick('crew_brin', 'primary', {}, { allowPromoCrew: true }).error, 'crew_face_needs_modules', 'BRIN in a core game, admin');
   assert(pick('crew_brin', 'primary', { m2: true }).ok, 'BRIN refused with M2');
-  assert(pick('crew_utopia_inc', 'secondary', { m2: true }).ok, 'Piggyback refused with M2');
+  assert(pick('crew_cerulean', 'primary', { m2: true }).ok, 'Blue Planet refused with M2');
   // M1 face (Life Raft moves as a Freighter).
   const lr = pick('crew_space_force', 'primary', { m0: true, m2: true });
   eq(lr.error, 'crew_face_needs_modules', 'Life Raft without M1');
   eq(JSON.stringify(lr.missing || (lr.detail && lr.detail.missing)), JSON.stringify(['M1']), 'missing list');
   assert(pick('crew_space_force', 'primary', { m1: true, m2: true }).ok, 'Life Raft with M1');
-  // M0 face (Arbiter tallies the Assembly), refused for an admin too.
-  eq(pick('crew_african_union_space_directorate', 'secondary', {}, { allowPromoCrew: true }).error, 'crew_face_needs_modules', 'Arbiter without M0, admin');
-  assert(pick('crew_african_union_space_directorate', 'secondary', { m0: true, m2: true }).ok, 'Arbiter with M0 + M2');
+  // M0 face (Emissaries reads the Assembly), refused for an admin too.
+  eq(pick('crew_african_union_space_directorate', 'primary', {}, { allowPromoCrew: true }).error, 'crew_face_needs_modules', 'Emissaries without M0, admin');
+  assert(pick('crew_african_union_space_directorate', 'primary', { m0: true, m2: true }).ok, 'Emissaries with M0 + M2');
   eq(pick('crew_galahad_group', 'secondary', { m0: true, m1: true }).error, 'crew_face_needs_modules', 'Quest without M2');
   assert(pick('crew_galahad_group', 'primary', { m2: true }).ok, 'Heroic with M2');
 });
@@ -792,21 +792,21 @@ check('promo crew: JAXA (Futurists / Starchild) and Courier need M4', () => {
   eq(no.error, 'crew_face_needs_modules', 'Futurists without M4, admin too');
   eq(pick('secondary', PROMO).error, 'crew_face_needs_modules', 'Starchild without M4');
   assert(pick('primary', { m0: true, m2: true, m4: true }).ok, 'Futurists in an M2 + M4 room');
-  assert(pick('secondary', { m0: true, m2: true, m4: true }).ok, 'Starchild in an M2 + M4 room');
+  eq(pick('secondary', { m0: true, m2: true, m4: true }).error, 'crew_starts_ground_side', 'Starchild is the flip side');
   // The Sea Peoples' Courier face (Connections) needs M4 too.
   const sea = (opts) => { const st = freshGame(2, opts); st.players[0].color = colorOf('crew_the_sea_peoples'); return op(st, 0, { kind: 'PICK_CREW', cardId: 'crew_the_sea_peoples', face: 'primary' }); };
   eq(sea(PROMO).error, 'crew_face_needs_modules', 'Courier without M4');
   assert(sea({ m0: true, m2: true, m4: true }).ok, 'Courier in an M2 + M4 room');
 });
-check('promo crew: an M5 face ("Coming soon") is refused; its in-scope card-mate is not', () => {
+check('promo crew: an M5 card ("Coming soon") cannot start: its ground side needs M5', () => {
   const pick = (cardId, face, ctx = {}) => {
     const st = freshGame(2, PROMO);
     st.players[0].color = colorOf(cardId);
     return op(st, 0, { kind: 'PICK_CREW', cardId, face }, ctx);
   };
   eq(pick('crew_utopia_inc', 'primary').error, 'crew_face_needs_module', 'Utopia Executive Discount (M5)');
-  assert(pick('crew_utopia_inc', 'secondary').ok, 'Utopia Piggyback refused');
-  assert(pick('crew_verisai', 'secondary').ok, 'VerisAI Cavitation Engineers refused');
+  eq(pick('crew_utopia_inc', 'secondary').error, 'crew_starts_ground_side', 'Utopia Piggyback');
+  eq(pick('crew_verisai', 'secondary').error, 'crew_starts_ground_side', 'VerisAI Cavitation Engineers');
   eq(pick('crew_verisai', 'primary').error, 'crew_face_needs_module', 'VerisAI Incubator (M5)');
 });
 check('promo crew: swapping a promo card in after the draft closed stays an admin test drive', () => {
@@ -838,6 +838,13 @@ check('GROUND CREW icon: one side starts faceup, both sides (or none) is a free 
   for (const sides of [['primary', 'secondary'], []]) withGround('crew_brin', sides, () => {
     assert(pick('primary').ok && pick('secondary').ok, `free pick with ${sides.length} ground sides`);
   });
+});
+check('GROUND CREW + MEMORY data: every front is the ground side, all 18 have memory', () => {
+  eq(PROMO_CREW.length, 18, 'cards');
+  for (const c of PROMO_CREW) {
+    assert(c.memory === true && c.faces.primary.groundCrew === true && !c.faces.secondary.groundCrew, c.id);
+  }
+  for (const c of CREW) assert(!c.memory && !c.faces.primary.groundCrew && !c.faces.secondary.groundCrew, `core ${c.id}`);
 });
 check('MEMORY flip: off the ground side at the Home Bernal, back to ground at LEO without one', () => {
   const flip = (face, { home = false, where = 'leo', cardId = 'crew_brin', game = PROMO } = {}) => {
@@ -899,8 +906,8 @@ check('COLLECTIVE BARGAINING: +2 aqua at game start in a real promo game (m0+m1+
   // only legal under M2, so the printed "+2 at game start" is never paid in
   // any game a player can actually seat this card in.
   const union = promoDraft('crew_leo_workers_union', 'primary');
-  const sitdown = promoDraft('crew_leo_workers_union', 'secondary');
-  eq(union.players[0].aqua - sitdown.players[0].aqua, 2, 'Union vs Sitdown face opening bank under m0+m1+m2');
+  const other = promoDraft('crew_heliocentricity', 'primary');
+  eq(union.players[0].aqua - other.players[0].aqua, 2, 'Union vs another green crew, opening bank under m0+m1+m2');
 });
 check('COLLECTIVE BARGAINING: +2 aqua at draft close in a core game (engine-level)', () => {
   // Not a reachable configuration (promo needs m0+m1+m2): the seat is handed
