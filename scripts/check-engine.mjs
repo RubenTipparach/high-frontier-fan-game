@@ -4408,6 +4408,44 @@ check('a dead engine coasts in and lands only on a factory assist', () => {
 // carrying the colonist. Reported 2026-10-04: a Seed Sail settled in an OUTPOST
 // stopped the player's rocket from diving through a corridor, because the
 // check read every colonist the player owned anywhere.
+// Black-Side only (I8b). Reported 2026-12-31: a Bernal, which is white / purple,
+// could be ET-produced at any Factory and came out promoted.
+check('ET Production refuses cards with no Black-Side (Bernals, contracts, crew)', () => {
+  const eq = (got, want, msg) => assert(got === want, `${msg}: got ${got}, want ${want}`);
+  const SITE = 'cruithne';
+  const produce = (cardId, { from = 'hand', kind = 'patent', spectral = 'C', to = {} } = {}) => {
+    const st = startedGame({ seats: 2, m0: true, m1: true, m2: true, m4: true });
+    st.activeIndex = 0;
+    const me = st.players[0];
+    me.opsRemaining = 1;
+    me.hand = from === 'hand' ? [cardId] : [];
+    me.rocket.siteId = SITE;
+    me.rocket.stack = from === 'rocket' ? [{ id: cardId, kind, face: 'primary' }] : [];
+    st.factories = { ...(st.factories || {}), [SITE]: { ownerId: me.profileId, spectralType: spectral } };
+    st.turnActions = [];
+    const r = applyOperation(st, { kind: 'ET_PRODUCE', siteId: SITE, cardId, letter: 'A', isNewOutpost: true, ...to }, { profileId: me.profileId });
+    return r;
+  };
+  for (const b of BERNALS) {
+    for (const from of ['hand', 'rocket']) for (const to of [{}, { toRocket: true, letter: undefined }]) {
+      eq(produce(b.id, { from, to }).error, 'no_black_side', `${b.id} from the ${from}`);
+    }
+  }
+  const crew = CREW[0].id;
+  eq(produce(crew, { from: 'rocket', kind: 'crew' }).error, 'no_black_side', 'crew');
+  eq(produce(CONTRACTS[0].id, { from: 'rocket', kind: 'contract' }).error, 'no_black_side', 'contract');
+  // Every ordinary patent still produces, at its own spectral type.
+  let n = 0;
+  for (const c of PATENTS) {
+    if (c.type === 'freighter') continue;
+    const spectral = !c.spectralType || String(c.spectralType).toLowerCase() === 'any' ? 'C' : c.spectralType;
+    const r = produce(c.id, { spectral });
+    assert(r.ok, `${c.id} refused: ${r.error}`);
+    n++;
+  }
+  return `${BERNALS.length} Bernals refused, ${n} patents still produce`;
+});
+
 // ET Production straight into a parked rocket (op.toRocket). I8 places the
 // product in an Outpost, but a colocated cargo transfer is free, so landing it
 // aboard directly is the same outcome in one step (asked for 2026-10-08).

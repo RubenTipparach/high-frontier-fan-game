@@ -22,6 +22,7 @@
 //                        existingOutpost, freeSlots, onCommit })
 
 import { renderCard } from './card-ui.js';
+import { hasBlackSide } from '../../data/patents.js';
 
 // The BLACK installed face a card lands on when produced. Most cards: the
 // secondary face. GW thrusters / freighters carry their working (black) card on
@@ -64,9 +65,7 @@ export function findEtProduceOptions(handIds, lookupCard, factorySpectral, opts 
   for (const id of handIds) {
     const card = lookupCard(id);
     if (!card) continue;
-    // Only ROBOT colonists build via ET production (2C2b); Humans never
-    // sit in the hand, but guard anyway.
-    if (card.type === 'colonist' && card.colonistKind !== 'Robot') continue;
+    if (!hasBlackSide(card)) continue;   // Bernals, contracts, crew, Humans (I8b)
     if (!spectralProducibleAt(card.spectralType, factorySpectral, opts)) continue;
     out.push({ id, card, name: card.name || id, from: 'hand' });
   }

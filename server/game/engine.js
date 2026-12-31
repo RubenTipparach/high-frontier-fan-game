@@ -26,7 +26,7 @@
 //     ctx.turnBaseState. This keeps the engine pure and avoids storing
 //     nested snapshots inside the state blob.
 
-import { PATENTS_BY_ID as _PATENTS_BY_ID, radiatorRadHardness } from '../../data/patents.js';
+import { PATENTS_BY_ID as _PATENTS_BY_ID, radiatorRadHardness, hasBlackSide } from '../../data/patents.js';
 import { BERNALS_BY_ID, solarCellThrustBonus, bernalPrivilegeGrant } from '../../data/bernals.js';
 import { COLONISTS_BY_ID, isSpacebornColonist } from '../../data/colonists.js';
 // One card-lookup table for the engine: patents PLUS the M2 Bernal + Colonist
@@ -11769,6 +11769,9 @@ function applyEtProduce(state, op, player) {
   const cardId = String(op.cardId || '');
   const hIdx = player.hand.indexOf(cardId);
   const prodCard = PATENTS_BY_ID[cardId];
+  // Black-Side cards only (I8b): a Bernal used to skip the spectral check (it has
+  // none) and come out promoted. A Human colonist keeps its own refusal below.
+  if (!hasBlackSide(prodCard) && !(prodCard && prodCard.type === 'colonist') && !op._replay) return fail('no_black_side');
   // Spectral match (I7): a product comes out of a Factory of its own spectral
   // type ('any' fits every Factory). TAILINGS REMINING (The Martian Way,
   // black): "If this Crew is colocated, can produce ET products of Spectral
