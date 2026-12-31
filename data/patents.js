@@ -372,6 +372,16 @@ export const PATENTS_BY_ID = Object.fromEntries(
   PATENTS.map((p) => [p.id, p]),
 );
 
+// ET Production only makes Black-Side cards, and a card without a Black-Side
+// cannot be produced (I8b). A Bernal is white / PURPLE (its purple side is only
+// reached by Promotion), and a contract, a crew or a fuel canister has no
+// Black-Side either. A Robot colonist does (2C2b); a Human does not.
+export function hasBlackSide(card) {
+  if (!card || !card.type || !card.faces) return false;
+  if (card.type === 'colonist') return card.colonistKind === 'Robot';
+  return !['bernal', 'contract', 'crew', 'fuel'].includes(card.type);
+}
+
 // ---- Thermal-balance helpers (shared by every support-chain check) ----
 //
 // Therms a face DEMANDS: its heat output, surfaced as the counted

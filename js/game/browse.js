@@ -25,7 +25,7 @@ import {
   prospect as soloProspect, endRound as soloEndRound,
   bindData as soloBindData, onChange as soloOnChange, SOLO_CONFIG,
 } from './solo.js';
-import { PATENTS, PATENTS_BY_ID as _PATENTS_BY_ID, PATENT_TYPES, patentsByType, radiatorRadHardness, isExpansionType } from '../../data/patents.js';
+import { PATENTS, PATENTS_BY_ID as _PATENTS_BY_ID, PATENT_TYPES, patentsByType, radiatorRadHardness, isExpansionType, hasBlackSide } from '../../data/patents.js';
 import {
   getHandSlots, getContractHandSlots, isInHand, addToHand, removeFromHandAt, removeFromHand,
   clearHand, onHandChange,
@@ -10842,6 +10842,7 @@ function humanizeOnlineOpError(code, detail) {
     no_piggyback: 'Only Utopia, Inc.\'s Piggyback can ride an opponent\'s launch.',
     no_piggyback_window: 'There is no launch to piggyback on right now.',
     piggyback_over_mass: 'Those cards are heavier than the launch you are riding.',
+    no_black_side: 'Only cards with a Black-Side can be ET produced.',
     wrong_spectral: 'That card is not this Factory\'s spectral type.',
     already_afterburned: 'Afterburn is already engaged this turn.',
     no_afterburn: 'The active thruster has no afterburn.',
@@ -16015,7 +16016,7 @@ function openCardModal(card, kind, slotIdx, { readOnly = false, face, radSide, n
     close();
   });
 
-  actions.append(discardBtn, sellBtn, produceBtn, boostBtn);
+  actions.append(...[discardBtn, sellBtn, hasBlackSide(card) && produceBtn, boostBtn].filter(Boolean));
   panel.appendChild(actions);
   mount();
 }
@@ -31515,7 +31516,7 @@ function showSitePopupFor(site) {
         const addColocated = (id, from) => {
           if (seen.has(id)) return;
           const card = cardById(id);
-          if (!card || !spectralProducibleAt(card.spectralType, factory.spectralType, { anyC: myEtProduceAnyC(site.id) })) return;
+          if (!hasBlackSide(card) || !spectralProducibleAt(card.spectralType, factory.spectralType, { anyC: myEtProduceAnyC(site.id) })) return;
           seen.add(id);
           etOptions.push({ id, card, name: card.name || id, from });
         };
